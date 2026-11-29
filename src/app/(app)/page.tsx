@@ -1,0 +1,116 @@
+"use client";
+
+import Link from "next/link";
+import { useAuth } from "@/components/auth";
+import { useLoad } from "@/components/use-load";
+import { Empty, ErrorNote, Stat } from "@/components/ui";
+import { addDays, money, startOfDay, time } from "@/lib/format";
+import { summarize } from "@/lib/stats";
+import { store } from "@/lib/store";
+import { PAYMENT_LABEL } from "@/lib/types";
+
+export default function Inicio() {
+  const { user } = useAuth();
+  const { data, error } = useLoad(async () => {
+    const today = startOfDay();
+    const [sales, yesterday, products, settings] = await Promise.all([
+      store.listSales(today),
+      store.listSales(addDays(today, -1), today),
+      store.listProducts(),
+      store.getSettings(),
+    ]);
+    return { sales, yesterday, products, settings };
+  }, [user?.id]);
+
+  const today = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+
+  if (!data) return <><ErrorNote message={error} /><p className="text-muted">Carregando…</p></>;
+
+  const s = summarize(data.sales);
+  const y = summarize(data.yesterday);
+  const lowStock = data.products.filter((p) => p.stock <= 3);
+  const diff = y.revenue ? ((s.revenue - y.revenue) / y.revenue) * 100 : null;
+
+  return (
+    <div>
+      <ErrorNote message={error} />
+      <p className="text-sm text-muted first-letter:uppercase">{today}</p>
+      <h1 className="mb-6 text-2xl font-extrabold tracking-tight md:text-3xl">
+        {data.settings.businessName || "Seu caixa de hoje"}
+      </h1>
+
+      <section className="mb-6 rounded-box border border-ink bg-card p-5">
+        <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">Vendeu hoje</div>
+        <div className="num mt-1 text-[44px] font-semibold leading-none md:text-[56px]">{money(s.revenue)}</div>
+        <div className="mt-2 text-sm text-muted">
+          {diff === null
+            ? "Sem vendas ontem para comparar."
+            : `${diff >= 0 ? "+" : ""}${diff.toFixed(0)}% em relação a ontem (${money(y.revenue)})`}
+        </div>
+        <div className="mt-5 grid grid-cols-3 gap-3 md:gap-4">
+          <Stat label="Vendas" value={String(s.count)} />
+          <Stat label="Ticket médio" value={money(s.ticket)} />
+          <Stat label="Lucro" value={money(s.profit)} />
+        </div>
+      </section>
+
+      <Link
+        href="/vender"
+        className="mb-8 flex h-14 items-center justify-center rounded-box bg-brick text-lg font-bold text-white hover:bg-brick-dark md:hidden"
+      >
+        Registrar venda
+      </Link>
+
+      <div className="grid gap-8 md:grid-cols-[1.4fr_1fr] [&>*]:min-w-0">
+        <section>
+          <h2 className="mb-3 flex items-baseline justify-between font-bold">
+            Últimas vendas de hoje
+            <Link href="/vendas" className="text-sm font-medium text-muted underline underline-offset-4">
+              ver todas
+            </Link>
+          </h2>
+          {data.sales.length === 0 ? (
+            <Empty>Nenhuma venda hoje ainda.</Empty>
+          ) : (
+            <ul className="divide-y divide-line border-y border-line">
+              {data.sales.slice(0, 8).map((sale) => (
+                <li key={sale.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">
+                      {sale.items.map((i) => `${i.quantity}× ${i.productName}`).join(", ")}
+                    </div>
+                    <div className="text-sm text-muted">
+                      <span className="num">{time(sale.createdAt)}</span> · {PAYMENT_LABEL[sale.payment]}
+                      {sale.customerName && ` · ${sale.customerName}`}
+                    </div>
+                  </div>
+                  <div className={`num shrink-0 font-semibold ${sale.status === "cancelada" ? "text-muted line-through" : ""}`}>
+                    {money(sale.total)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-3 font-bold">Estoque baixo</h2>
+          {lowStock.length === 0 ? (
+            <Empty>{data.products.length ? "Tudo certo com o estoque." : "Cadastre seus produtos para acompanhar o estoque."}</Empty>
+          ) : (
+            <ul className="divide-y divide-line border-y border-line">
+              {lowStock.map((p) => (
+                <li key={p.id} className="flex justify-between py-2.5">
+                  <span>{p.name}</span>
+                  <span className={`num font-semibold ${p.stock <= 0 ? "text-brick" : "text-amber"}`}>
+                    {p.stock} un.
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,126 @@
+"use client";
+
+import { useEffect } from "react";
+import { IconX } from "./icons";
+
+type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "dark" | "ghost" | "danger";
+};
+
+export function Button({ variant = "dark", className = "", ...rest }: BtnProps) {
+  const styles = {
+    primary: "bg-brick text-white hover:bg-brick-dark",
+    dark: "bg-ink text-paper hover:bg-black",
+    ghost: "border border-line bg-card hover:border-ink",
+    danger: "border border-brick/40 text-brick hover:bg-brick hover:text-white",
+  }[variant];
+  return (
+    <button
+      className={`inline-flex h-11 items-center justify-center gap-2 rounded-box px-4 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${styles} ${className}`}
+      {...rest}
+    />
+  );
+}
+
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[13px] font-semibold uppercase tracking-wide text-muted">
+        {label}
+      </span>
+      {children}
+      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+    </label>
+  );
+}
+
+export const inputClass =
+  "h-11 w-full rounded-box border border-line bg-card px-3 text-[16px] outline-none focus:border-ink";
+
+export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={`${inputClass} ${props.className ?? ""}`} />;
+}
+
+/** Painel que sobe de baixo no celular e aparece centralizado no computador. */
+export function Sheet({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 md:items-center" onClick={onClose}>
+      <div
+        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border-t-4 border-ink bg-paper p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:max-w-lg md:rounded-box md:border md:border-t-4"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={title}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-bold">{title}</h2>
+          <button onClick={onClose} className="-mr-2 p-2 text-muted hover:text-ink" aria-label="Fechar">
+            <IconX />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function PageHeader({ title, action }: { title: string; action?: React.ReactNode }) {
+  return (
+    <div className="mb-5 flex items-end justify-between gap-3 border-b-2 border-ink pb-3">
+      <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">{title}</h1>
+      {action}
+    </div>
+  );
+}
+
+export function Empty({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="rounded-box border border-dashed border-line px-4 py-10 text-center text-muted">
+      {children}
+    </div>
+  );
+}
+
+export function ErrorNote({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <p className="mb-4 rounded-box border border-brick/40 bg-brick/5 px-3 py-2 text-sm text-brick">
+      {message}
+    </p>
+  );
+}
+
+export function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="min-w-0 border-l-2 border-ink pl-2.5 md:pl-3">
+      <div className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted md:text-[12px]">{label}</div>
+      <div className="num mt-0.5 truncate text-[17px] font-semibold sm:text-2xl md:text-[28px]">{value}</div>
+      {note && <div className="text-xs text-muted">{note}</div>}
+    </div>
+  );
+}

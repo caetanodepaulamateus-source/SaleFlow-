@@ -1,0 +1,114 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Customer, Payment, Product, Sale, Store } from "../types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+function check<T>(res: { data: T; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data;
+}
+
+const rows = (res: { data: any[] | null; error: { message: string } | null }) => check(res) ?? [];
+
+const toProduct = (r: any): Product => ({
+  id: r.id,
+  name: r.name,
+  price: Number(r.price),
+  cost: Number(r.cost),
+  stock: r.stock,
+  createdAt: r.created_at,
+});
+
+const toCustomer = (r: any): Customer => ({
+  id: r.id,
+  name: r.name,
+  phone: r.phone ?? "",
+  email: r.email ?? "",
+  notes: r.notes ?? "",
+  createdAt: r.created_at,
+});
+
+const toSale = (r: any): Sale => ({
+  id: r.id,
+  customerId: r.customer_id,
+  customerName: r.customers?.name ?? null,
+  payment: r.payment as Payment,
+  subtotal: Number(r.subtotal),
+  discount: Number(r.discount),
+  total: Number(r.total),
+  status: r.status,
+  createdAt: r.created_at,
+  items: (r.sale_items ?? []).map((i: any) => ({
+    productId: i.product_id,
+    productName: i.product_name,
+    quantity: i.quantity,
+    unitPrice: Number(i.unit_price),
+    unitCost: Number(i.unit_cost),
+  })),
+});
+
+export function supabaseStore(db: SupabaseClient): Store {
+  return {
+    mode: "supabase",
+
+    async listProducts() {
+      return rows(await db.from("products").select("*").order("name")).map(toProduct);
+    },
+    async saveProduct(p, id) {
+      const row = { name: p.name, price: p.price, cost: p.cost, stock: p.stock };
+      check(id ? await db.from("products").update(row).eq("id", id) : await db.from("products").insert(row));
+    },
+    async deleteProduct(id) {
+      check(await db.from("products").delete().eq("id", id));
+    },
+
+    async listCustomers() {
+      return rows(await db.from("customers").select("*").order("name")).map(toCustomer);
+    },
+    async saveCustomer(c, id) {
+      const row = { name: c.name, phone: c.phone, email: c.email, notes: c.notes };
+      check(id ? await db.from("customers").update(row).eq("id", id) : await db.from("customers").insert(row));
+    },
+    async deleteCustomer(id) {
+      check(await db.from("customers").delete().eq("id", id));
+    },
+
+    async listSales(from, to) {
+      let q = db
+        .from("sales")
+        .select("*, customers(name), sale_items(*)")
+        .order("created_at", { ascending: false });
+      if (from) q = q.gte("created_at", from.toISOString());
+      if (to) q = q.lt("created_at", to.toISOString());
+      return rows(await q).map(toSale);
+    },
+    async createSale(s) {
+      return check(
+        await db.rpc("create_sale", {
+          p_customer_id: s.customerId,
+          p_payment: s.payment,
+          p_discount: s.discount,
+          p_items: s.items.map((i) => ({
+            product_id: i.productId,
+            quantity: i.quantity,
+            unit_price: i.unitPrice,
+          })),
+        }),
+      ) as string;
+    },
+    async cancelSale(id) {
+      check(await db.rpc("cancel_sale", { p_sale_id: id }));
+    },
+
+    async getSettings() {
+      const row = check(await db.from("profiles").select("business_name").maybeSingle()) as any;
+      return { businessName: row?.business_name ?? "" };
+    },
+    async saveSettings(s) {
+      const { data } = await db.auth.getUser();
+      check(
+        await db.from("profiles").upsert({ user_id: data.user?.id, business_name: s.businessName }),
+      );
+    },
+  };
+}

@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/*
+ * Identidade do SaleFlow: papel de caderno de caixa, tinta escura e um
+ * vermelho-tijolo para a ação principal. Números sempre em fonte mono.
+ */
+@theme {
+  --color-paper: #f3f0e8;
+  --color-card: #fbfaf6;
+  --color-line: #dcd6c8;
+  --color-ink: #1b1a17;
+  --color-muted: #6e695f;
+  --color-brick: #c2410c;
+  --color-brick-dark: #9a3412;
+  --color-leaf: #2f6b3a;
+  --color-amber: #a16207;
+
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --radius-box: 6px;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* Espaço para a barra de baixo no celular, incluindo a área do "notch". */
+.pb-nav {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .pb-nav {
+    padding-bottom: 2rem;
+  }
+}

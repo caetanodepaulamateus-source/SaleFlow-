@@ -1,0 +1,274 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { IconMinus, IconPlus, IconSearch, IconX } from "@/components/icons";
+import { Button, Empty, ErrorNote, Field, Input, inputClass, PageHeader, Sheet } from "@/components/ui";
+import { useLoad } from "@/components/use-load";
+import { money, parseMoney } from "@/lib/format";
+import { store } from "@/lib/store";
+import { PAYMENT_LABEL, type Customer, type Payment, type Product } from "@/lib/types";
+
+type Line = { product: Product; quantity: number };
+
+export default function Vender() {
+  const { data, error, reload } = useLoad(
+    () => Promise.all([store.listProducts(), store.listCustomers()]),
+    [],
+  );
+  const [query, setQuery] = useState("");
+  const [cart, setCart] = useState<Line[]>([]);
+  const [sheet, setSheet] = useState(false);
+  const [done, setDone] = useState<number | null>(null);
+
+  const products = useMemo(() => data?.[0] ?? [], [data]);
+  const customers = data?.[1] ?? [];
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? products.filter((p) => p.name.toLowerCase().includes(q)) : products;
+  }, [products, query]);
+
+  const add = (product: Product) =>
+    setCart((c) => {
+      const found = c.find((l) => l.product.id === product.id);
+      return found
+        ? c.map((l) => (l === found ? { ...l, quantity: l.quantity + 1 } : l))
+        : [...c, { product, quantity: 1 }];
+    });
+
+  const setQty = (id: string, quantity: number) =>
+    setCart((c) =>
+      quantity <= 0 ? c.filter((l) => l.product.id !== id) : c.map((l) => (l.product.id === id ? { ...l, quantity } : l)),
+    );
+
+  const subtotal = cart.reduce((t, l) => t + l.quantity * l.product.price, 0);
+  const count = cart.reduce((t, l) => t + l.quantity, 0);
+
+  function finished(total: number) {
+    setCart([]);
+    setSheet(false);
+    setDone(total);
+    reload();
+  }
+
+  return (
+    <div className="md:grid md:grid-cols-[1fr_360px] md:gap-8">
+      <div>
+        <PageHeader title="Nova venda" />
+        <ErrorNote message={error} />
+
+        {done !== null && (
+          <div className="mb-5 flex items-center justify-between rounded-box border border-leaf bg-leaf/10 px-4 py-3">
+            <span>
+              Venda de <b className="num">{money(done)}</b> registrada.
+            </span>
+            <button onClick={() => setDone(null)} className="text-muted" aria-label="Fechar">
+              <IconX className="h-5 w-5" />
+            </button>
+          </div>
+        )}
+
+        <div className="relative mb-4">
+          <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" />
+          <Input
+            placeholder="Buscar produto"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+
+        {data && products.length === 0 ? (
+          <Empty>
+            Você ainda não tem produtos.{" "}
+            <Link href="/produtos" className="font-semibold text-ink underline underline-offset-4">
+              Cadastrar produtos
+            </Link>
+          </Empty>
+        ) : (
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {filtered.map((p) => {
+              const inCart = cart.find((l) => l.product.id === p.id)?.quantity ?? 0;
+              return (
+                <li key={p.id}>
+                  <button
+                    onClick={() => add(p)}
+                    className={`relative flex h-full w-full flex-col items-start rounded-box border bg-card p-3 text-left transition-colors active:bg-paper ${
+                      inCart ? "border-ink" : "border-line hover:border-ink/50"
+                    }`}
+                  >
+                    {inCart > 0 && (
+                      <span className="num absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-xs font-semibold text-paper">
+                        {inCart}
+                      </span>
+                    )}
+                    <span className="pr-7 font-medium leading-snug">{p.name}</span>
+                    <span className="num mt-2 font-semibold">{money(p.price)}</span>
+                    <span className={`text-xs ${p.stock <= 0 ? "text-brick" : "text-muted"}`}>
+                      {p.stock} em estoque
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      {/* Computador: carrinho ao lado */}
+      <aside className="hidden md:block">
+        <div className="sticky top-8 rounded-box border border-ink bg-card p-4">
+          <Checkout
+            cart={cart}
+            customers={customers}
+            subtotal={subtotal}
+            setQty={setQty}
+            onDone={finished}
+          />
+        </div>
+      </aside>
+
+      {/* Celular: barra fixa com o total */}
+      {cart.length > 0 && (
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-ink bg-card p-3 md:hidden">
+          <button
+            className="flex h-12 w-full items-center justify-between rounded-box bg-brick px-4 font-semibold text-white"
+            onClick={() => setSheet(true)}
+          >
+            <span>
+              Fechar venda <span className="font-normal opacity-80">· {count} {count === 1 ? "item" : "itens"}</span>
+            </span>
+            <span className="num text-lg">{money(subtotal)}</span>
+          </button>
+        </div>
+      )}
+      {sheet && (
+        <Sheet title="Fechar venda" onClose={() => setSheet(false)}>
+          <Checkout cart={cart} customers={customers} subtotal={subtotal} setQty={setQty} onDone={finished} />
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function Checkout({
+  cart,
+  customers,
+  subtotal,
+  setQty,
+  onDone,
+}: {
+  cart: Line[];
+  customers: Customer[];
+  subtotal: number;
+  setQty: (id: string, q: number) => void;
+  onDone: (total: number) => void;
+}) {
+  const [payment, setPayment] = useState<Payment>("pix");
+  const [customerId, setCustomerId] = useState("");
+  const [discountText, setDiscountText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const discount = Math.min(parseMoney(discountText), subtotal);
+  const total = subtotal - discount;
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      await store.createSale({
+        customerId: customerId || null,
+        payment,
+        discount,
+        items: cart.map((l) => ({ productId: l.product.id, quantity: l.quantity, unitPrice: l.product.price })),
+      });
+      setDiscountText("");
+      setCustomerId("");
+      onDone(total);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (cart.length === 0) {
+    return <p className="py-6 text-center text-muted">Toque nos produtos para adicionar à venda.</p>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <ErrorNote message={error} />
+      <ul className="divide-y divide-line border-y border-line">
+        {cart.map((l) => (
+          <li key={l.product.id} className="flex items-center gap-2 py-2">
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-medium">{l.product.name}</div>
+              <div className="num text-sm text-muted">{money(l.product.price * l.quantity)}</div>
+            </div>
+            <div className="flex items-center rounded-box border border-line">
+              <button className="grid h-9 w-9 place-items-center" onClick={() => setQty(l.product.id, l.quantity - 1)} aria-label="Menos">
+                <IconMinus className="h-4 w-4" />
+              </button>
+              <span className="num w-7 text-center font-semibold">{l.quantity}</span>
+              <button className="grid h-9 w-9 place-items-center" onClick={() => setQty(l.product.id, l.quantity + 1)} aria-label="Mais">
+                <IconPlus className="h-4 w-4" />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <Field label="Pagamento">
+        <div className="grid grid-cols-4 gap-1.5">
+          {(Object.keys(PAYMENT_LABEL) as Payment[]).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPayment(p)}
+              className={`h-10 rounded-box border text-sm font-semibold ${
+                payment === p ? "border-ink bg-ink text-paper" : "border-line bg-card"
+              }`}
+            >
+              {PAYMENT_LABEL[p]}
+            </button>
+          ))}
+        </div>
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Cliente">
+          <select className={inputClass} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+            <option value="">Sem cliente</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Desconto (R$)">
+          <Input inputMode="decimal" placeholder="0,00" value={discountText} onChange={(e) => setDiscountText(e.target.value)} />
+        </Field>
+      </div>
+
+      <div className="border-t-2 border-ink pt-3">
+        {discount > 0 && (
+          <div className="flex justify-between text-sm text-muted">
+            <span>Subtotal</span>
+            <span className="num">{money(subtotal)}</span>
+          </div>
+        )}
+        <div className="flex items-baseline justify-between">
+          <span className="font-semibold">Total</span>
+          <span className="num text-3xl font-semibold">{money(total)}</span>
+        </div>
+      </div>
+
+      <Button variant="primary" className="h-12 w-full text-base" disabled={busy} onClick={submit}>
+        {busy ? "Registrando…" : "Concluir venda"}
+      </Button>
+    </div>
+  );
+}

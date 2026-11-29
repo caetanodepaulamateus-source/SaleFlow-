@@ -1,0 +1,76 @@
+export type Payment = "dinheiro" | "pix" | "debito" | "credito";
+
+export const PAYMENT_LABEL: Record<Payment, string> = {
+  dinheiro: "Dinheiro",
+  pix: "Pix",
+  debito: "Débito",
+  credito: "Crédito",
+};
+
+export type Product = {
+  id: string;
+  name: string;
+  price: number;
+  cost: number;
+  stock: number;
+  createdAt: string;
+};
+
+export type ProductInput = Omit<Product, "id" | "createdAt">;
+
+export type Customer = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  notes: string;
+  createdAt: string;
+};
+
+export type CustomerInput = Omit<Customer, "id" | "createdAt">;
+
+export type SaleItem = {
+  productId: string | null;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  unitCost: number;
+};
+
+export type Sale = {
+  id: string;
+  customerId: string | null;
+  customerName: string | null;
+  payment: Payment;
+  subtotal: number;
+  discount: number;
+  total: number;
+  status: "concluida" | "cancelada";
+  createdAt: string;
+  items: SaleItem[];
+};
+
+export type NewSale = {
+  customerId: string | null;
+  payment: Payment;
+  discount: number;
+  items: { productId: string; quantity: number; unitPrice: number }[];
+};
+
+export type Settings = { businessName: string };
+
+export interface Store {
+  mode: "local" | "supabase";
+  listProducts(): Promise<Product[]>;
+  saveProduct(input: ProductInput, id?: string): Promise<void>;
+  deleteProduct(id: string): Promise<void>;
+  listCustomers(): Promise<Customer[]>;
+  saveCustomer(input: CustomerInput, id?: string): Promise<void>;
+  deleteCustomer(id: string): Promise<void>;
+  /** Vendas entre `from` (inclusive) e `to` (exclusive), mais recentes primeiro. */
+  listSales(from?: Date, to?: Date): Promise<Sale[]>;
+  createSale(sale: NewSale): Promise<string>;
+  cancelSale(id: string): Promise<void>;
+  getSettings(): Promise<Settings>;
+  saveSettings(s: Settings): Promise<void>;
+}
