@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth";
-import { Button, ErrorNote, Field, Input, PageHeader } from "@/components/ui";
+import { Button, ConfirmButton, ErrorNote, Field, Input, PageHeader } from "@/components/ui";
 import { store } from "@/lib/store";
+import { clearLocalData } from "@/lib/store/local";
 import { supabase } from "@/lib/supabase";
 
 export default function Ajustes() {
@@ -42,10 +43,22 @@ export default function Ajustes() {
       <section className="mt-10 border-t border-line pt-5">
         <h2 className="mb-2 font-bold">Conta</h2>
         {store.mode === "local" ? (
+          <>
           <p className="text-sm text-muted">
             O app está em modo de teste: tudo fica guardado só neste navegador. Depois de ligar o banco de dados
             (Supabase), você passa a entrar com e-mail e senha e os dados aparecem em qualquer aparelho.
           </p>
+          <ConfirmButton
+            className="mt-4"
+            confirmLabel="Toque de novo para apagar tudo"
+            onConfirm={() => {
+              clearLocalData();
+              setName("");
+            }}
+          >
+            Apagar todos os dados
+          </ConfirmButton>
+          </>
         ) : (
           <>
             <p className="mb-3 text-sm text-muted">Conectado como {user?.email}</p>

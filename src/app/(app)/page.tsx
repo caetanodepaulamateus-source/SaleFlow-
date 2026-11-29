@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { useAuth } from "@/components/auth";
 import { useLoad } from "@/components/use-load";
-import { Empty, ErrorNote, Stat } from "@/components/ui";
+import { Button, Empty, ErrorNote, Stat } from "@/components/ui";
 import { addDays, money, startOfDay, time } from "@/lib/format";
 import { summarize } from "@/lib/stats";
 import { store } from "@/lib/store";
+import { loadSampleData } from "@/lib/store/local";
 import { PAYMENT_LABEL } from "@/lib/types";
 
 export default function Inicio() {
   const { user } = useAuth();
-  const { data, error } = useLoad(async () => {
+  const { data, error, reload } = useLoad(async () => {
     const today = startOfDay();
     const [sales, yesterday, products, settings] = await Promise.all([
       store.listSales(today),
@@ -38,6 +39,30 @@ export default function Inicio() {
       <h1 className="mb-6 text-2xl font-extrabold tracking-tight md:text-3xl">
         {data.settings.businessName || "Seu caixa de hoje"}
       </h1>
+
+      {store.mode === "local" && data.products.length === 0 && (
+        <section className="mb-6 rounded-box border-2 border-dashed border-ink/40 p-5">
+          <h2 className="text-lg font-bold">Primeira vez aqui?</h2>
+          <p className="mt-1 text-muted">
+            Veja como o app funciona com uma lanchonete de exemplo. Depois você apaga tudo em Ajustes e começa com os
+            seus produtos.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              onClick={() => {
+                loadSampleData();
+                reload();
+              }}
+            >
+              Ver com exemplos
+            </Button>
+            <Link href="/produtos">
+              <Button variant="ghost">Cadastrar meus produtos</Button>
+            </Link>
+          </div>
+        </section>
+      )}
 
       <section className="mb-6 rounded-box border border-ink bg-card p-5">
         <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">Vendeu hoje</div>

@@ -1,0 +1,62 @@
+// Gera demo/dist/index.html: o app inteiro num único arquivo, sem servidor.
+// Uso: npm run demo
+import { build } from "esbuild";
+import { execSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const out = path.join(root, "demo/dist");
+mkdirSync(out, { recursive: true });
+
+const js = await build({
+  entryPoints: [path.join(root, "demo/main.tsx")],
+  bundle: true,
+  minify: !process.env.DEBUG,
+  sourcemap: process.env.DEBUG ? "inline" : false,
+  write: false,
+  format: "iife",
+  jsx: "automatic",
+  target: "es2020",
+  logLevel: "warning",
+  alias: {
+    "next/link": path.join(root, "demo/shims/link.tsx"),
+    "next/navigation": path.join(root, "demo/shims/navigation.ts"),
+    "@": path.join(root, "src"),
+  },
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    "process.env.NEXT_PUBLIC_SUPABASE_URL": "undefined",
+    "process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY": "undefined",
+    "process.env.NEXT_PUBLIC_DEMO": '"1"',
+  },
+});
+
+execSync(`npx @tailwindcss/cli -i src/app/globals.css -o demo/dist/app.css --minify`, {
+  cwd: root,
+  stdio: "inherit",
+});
+const css = readFileSync(path.join(out, "app.css"), "utf8");
+const script = js.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
+
+const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SaleFlow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light;--font-archivo:"Archivo";--font-plex-mono:"IBM Plex Mono"}</style>
+<style>${css}</style>
+</head>
+<body class="min-h-dvh antialiased">
+<div id="root"></div>
+<script>${script}</script>
+</body>
+</html>
+`;
+writeFileSync(path.join(out, "index.html"), html);
+console.log(`demo/dist/index.html (${Math.round(html.length / 1024)} KB)`);

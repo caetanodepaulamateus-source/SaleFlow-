@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { IconSearch } from "@/components/icons";
-import { Button, Empty, ErrorNote, Field, Input, PageHeader, Sheet } from "@/components/ui";
+import { Button, ConfirmButton, Empty, ErrorNote, Field, Input, PageHeader, Sheet } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 import { money, moneyInput, parseMoney } from "@/lib/format";
 import { store } from "@/lib/store";
@@ -137,14 +137,9 @@ function ProductForm({
             Salvar
           </Button>
           {product && (
-            <Button
-              type="button"
-              variant="danger"
-              disabled={busy}
-              onClick={() => confirm(`Excluir “${product.name}”?`) && run(() => store.deleteProduct(product.id))}
-            >
+            <ConfirmButton disabled={busy} confirmLabel="Confirmar exclusão" onConfirm={() => run(() => store.deleteProduct(product.id))}>
               Excluir
-            </Button>
+            </ConfirmButton>
           )}
         </div>
       </form>

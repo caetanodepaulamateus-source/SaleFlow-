@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { IconX } from "./icons";
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -122,5 +122,46 @@ export function Stat({ label, value, note }: { label: string; value: string; not
       <div className="num mt-0.5 truncate text-[17px] font-semibold sm:text-2xl md:text-[28px]">{value}</div>
       {note && <div className="text-xs text-muted">{note}</div>}
     </div>
+  );
+}
+
+/**
+ * Botão de ação perigosa: o primeiro toque pede confirmação,
+ * o segundo (em até 4 segundos) executa.
+ */
+export function ConfirmButton({
+  children,
+  confirmLabel = "Toque de novo para confirmar",
+  onConfirm,
+  className = "",
+  disabled,
+}: {
+  children: React.ReactNode;
+  confirmLabel?: string;
+  onConfirm: () => void;
+  className?: string;
+  disabled?: boolean;
+}) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <Button
+      type="button"
+      variant={armed ? "primary" : "danger"}
+      className={className}
+      disabled={disabled}
+      onClick={() => {
+        if (armed) {
+          setArmed(false);
+          onConfirm();
+        } else setArmed(true);
+      }}
+    >
+      {armed ? confirmLabel : children}
+    </Button>
   );
 }

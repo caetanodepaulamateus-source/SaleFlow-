@@ -134,3 +134,58 @@ export const localStore: Store = {
     save(d);
   },
 };
+
+/** Preenche o modo de teste com uma lanchonete de exemplo (2 semanas de vendas). */
+export function loadSampleData() {
+  const t0 = new Date().toISOString();
+  const products: Product[] = (
+    [
+      ["Café coado 300ml", 6, 1.8, 40],
+      ["Pão de queijo", 4.5, 1.2, 2],
+      ["Bolo de cenoura (fatia)", 8, 2.5, 12],
+      ["Suco de laranja", 9, 3, 0],
+      ["Misto quente", 12, 4, 18],
+      ["Água sem gás", 3.5, 1, 30],
+    ] as const
+  ).map(([name, price, cost, stock]) => ({ id: id(), name, price, cost, stock, createdAt: t0 }));
+  const customers: Customer[] = [
+    { id: id(), name: "Ana Souza", phone: "(11) 98888-1234", email: "", notes: "", createdAt: t0 },
+    { id: id(), name: "Carlos Lima", phone: "(11) 97777-4321", email: "", notes: "Prefere Pix", createdAt: t0 },
+  ];
+  const pays = ["pix", "dinheiro", "debito", "credito"] as const;
+  const sales: Sale[] = [];
+  for (let d = 0; d < 14; d++) {
+    for (let k = 0; k < 3 + ((d * 7) % 5); k++) {
+      const t = new Date();
+      t.setDate(t.getDate() - d);
+      t.setHours(8 + k, (k * 17) % 60);
+      if (t > new Date()) t.setTime(Date.now() - (k + 1) * 600000);
+      const items = [products[(d + k) % 6], products[(d * 2 + k + 1) % 6]].map((p, i) => ({
+        productId: p.id,
+        productName: p.name,
+        quantity: 1 + ((k + i) % 3),
+        unitPrice: p.price,
+        unitCost: p.cost,
+      }));
+      const subtotal = items.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
+      sales.push({
+        id: id(),
+        customerId: k % 3 === 0 ? customers[k % 2].id : null,
+        customerName: null,
+        payment: pays[(d + k) % 4],
+        subtotal,
+        discount: 0,
+        total: subtotal,
+        status: "concluida",
+        createdAt: t.toISOString(),
+        items,
+      });
+    }
+  }
+  save({ products, customers, sales, settings: { businessName: "Lanchonete de exemplo" } });
+}
+
+/** Apaga tudo o que está guardado no modo de teste. */
+export function clearLocalData() {
+  localStorage.removeItem(KEY);
+}

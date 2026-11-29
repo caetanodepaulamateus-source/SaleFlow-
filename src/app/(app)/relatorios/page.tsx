@@ -22,7 +22,7 @@ export default function Relatorios() {
       <PageHeader
         title="Relatórios"
         action={
-          data && data.length > 0 ? (
+          data && data.length > 0 && process.env.NEXT_PUBLIC_DEMO !== "1" ? (
             <Button variant="ghost" onClick={() => exportCsv(data)}>
               Exportar CSV
             </Button>

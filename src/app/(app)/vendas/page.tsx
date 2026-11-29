@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PeriodPicker, periodRange, type Period } from "@/components/period";
-import { Button, Empty, ErrorNote, PageHeader } from "@/components/ui";
+import { Button, ConfirmButton, Empty, ErrorNote, PageHeader } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 import { dateTime, money } from "@/lib/format";
 import { summarize } from "@/lib/stats";
@@ -20,7 +20,6 @@ export default function Vendas() {
   }, [period]);
 
   async function cancel(id: string) {
-    if (!confirm("Cancelar esta venda? Os itens voltam para o estoque.")) return;
     try {
       await store.cancelSale(id);
       reload();
@@ -109,9 +108,12 @@ export default function Vendas() {
                       </div>
                     </div>
                     {!cancelled && (
-                      <Button variant="danger" className="mt-3 h-9 text-sm" onClick={() => cancel(sale.id)}>
-                        Cancelar venda
-                      </Button>
+                      <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <ConfirmButton className="h-9 text-sm" confirmLabel="Confirmar cancelamento" onConfirm={() => cancel(sale.id)}>
+                          Cancelar venda
+                        </ConfirmButton>
+                        <span className="text-xs text-muted">Os itens voltam para o estoque.</span>
+                      </div>
                     )}
                   </div>
                 )}
