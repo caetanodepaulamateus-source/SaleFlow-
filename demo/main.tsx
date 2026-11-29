@@ -12,6 +12,7 @@ import Relatorios from "@/app/(app)/relatorios/page";
 import Ajustes from "@/app/(app)/ajustes/page";
 import Mais from "@/app/(app)/mais/page";
 import Metas from "@/app/(app)/metas/page";
+import Caixa from "@/app/(app)/caixa/page";
 import { AuthProvider } from "@/components/auth";
 
 const PAGES: Record<string, () => React.ReactNode> = {
@@ -24,6 +25,7 @@ const PAGES: Record<string, () => React.ReactNode> = {
   "/ajustes": Ajustes,
   "/mais": Mais,
   "/metas": Metas,
+  "/caixa": Caixa,
 };
 
 function App() {

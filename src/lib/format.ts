@@ -52,3 +52,13 @@ export const shiftMonth = (key: string, n: number) => {
   const [y, m] = key.split("-").map(Number);
   return monthKey(new Date(y, m - 1 + n, 1));
 };
+
+/** "2026-11-29" no fuso local. */
+export const dayKey = (d = new Date()) =>
+  `${monthKey(d)}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Converte "2026-11-29" em Date (meia-noite local). */
+export const fromDayKey = (k: string) => {
+  const [y, m, d] = k.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};

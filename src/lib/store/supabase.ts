@@ -104,6 +104,41 @@ export function supabaseStore(db: SupabaseClient): Store {
       check(await db.rpc("cancel_sale", { p_sale_id: id }));
     },
 
+    async listClosings() {
+      return rows(await db.from("cash_closings").select("*").order("day", { ascending: false })).map((r) => ({
+        day: r.day,
+        opening: Number(r.opening),
+        expected: Number(r.expected),
+        counted: Number(r.counted),
+        totals: r.totals,
+        salesCount: r.sales_count,
+        cancelledCount: r.cancelled_count,
+        note: r.note ?? "",
+        closedAt: r.closed_at,
+      }));
+    },
+    async saveClosing(c) {
+      check(
+        await db.from("cash_closings").upsert(
+          {
+            day: c.day,
+            opening: c.opening,
+            expected: c.expected,
+            counted: c.counted,
+            totals: c.totals,
+            sales_count: c.salesCount,
+            cancelled_count: c.cancelledCount,
+            note: c.note,
+            closed_at: c.closedAt,
+          },
+          { onConflict: "user_id,day" },
+        ),
+      );
+    },
+    async deleteClosing(day) {
+      check(await db.from("cash_closings").delete().eq("day", day));
+    },
+
     async getGoals() {
       const out: Record<string, number> = {};
       for (const r of rows(await db.from("goals").select("month, amount"))) out[r.month] = Number(r.amount);

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useAuth } from "@/components/auth";
+import { IconCash } from "@/components/icons";
 import { useLoad } from "@/components/use-load";
 import { Button, Empty, ErrorNote, Stat } from "@/components/ui";
-import { addDays, money, monthKey, monthName, startOfDay, time } from "@/lib/format";
+import { addDays, dayKey, money, monthKey, monthName, startOfDay, time } from "@/lib/format";
 import { goalProgress } from "@/lib/goals";
 import { summarize } from "@/lib/stats";
 import { store } from "@/lib/store";
@@ -16,15 +17,16 @@ export default function Inicio() {
   const { data, error, reload } = useLoad(async () => {
     const today = startOfDay();
     const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-    const [sales, yesterday, products, settings, goals, monthSales] = await Promise.all([
+    const [sales, yesterday, products, settings, goals, monthSales, closings] = await Promise.all([
       store.listSales(today),
       store.listSales(addDays(today, -1), today),
       store.listProducts(),
       store.getSettings(),
       store.getGoals(),
       store.listSales(monthStart),
+      store.listClosings(),
     ]);
-    return { sales, yesterday, products, settings, goals, monthSales };
+    return { sales, yesterday, products, settings, goals, monthSales, closings };
   }, [user?.id]);
 
   const today = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
@@ -84,6 +86,8 @@ export default function Inicio() {
       </section>
 
       <GoalCard goal={data.goals[monthKey()] ?? 0} sales={data.monthSales} />
+
+      <CashLink closedAt={data.closings.find((c) => c.day === dayKey())?.closedAt ?? null} hasSales={data.sales.length > 0} />
 
       <Link
         href="/vender"
@@ -185,6 +189,29 @@ function GoalCard({ goal, sales }: { goal: number; sales: Sale[] }) {
           </>
         )}
       </div>
+    </Link>
+  );
+}
+
+function CashLink({ closedAt, hasSales }: { closedAt: string | null; hasSales: boolean }) {
+  if (!closedAt && !hasSales) return null;
+  return (
+    <Link
+      href="/caixa"
+      className="mb-6 flex items-center justify-between rounded-box border border-line bg-card px-5 py-3.5 hover:border-ink"
+    >
+      <span className="flex items-center gap-3">
+        <IconCash className="h-5 w-5" />
+        {closedAt ? (
+          <span>
+            Caixa fechado às{" "}
+            <span className="num">{new Date(closedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+          </span>
+        ) : (
+          <b>Fechar o caixa de hoje</b>
+        )}
+      </span>
+      <span className="text-xl">›</span>
     </Link>
   );
 }

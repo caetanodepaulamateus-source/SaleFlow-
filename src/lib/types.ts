@@ -59,6 +59,23 @@ export type NewSale = {
 
 export type Settings = { businessName: string };
 
+/** Fechamento do caixa de um dia. */
+export type CashClosing = {
+  /** Dia no formato "2026-11-29". */
+  day: string;
+  /** Troco que estava na gaveta no começo do dia. */
+  opening: number;
+  /** Dinheiro que deveria ter na gaveta: troco + vendas em dinheiro. */
+  expected: number;
+  /** Dinheiro contado no fechamento. */
+  counted: number;
+  totals: Record<Payment, number>;
+  salesCount: number;
+  cancelledCount: number;
+  note: string;
+  closedAt: string;
+};
+
 /** Meta de faturamento por mês. Chave: "2026-11". */
 export type Goals = Record<string, number>;
 
@@ -75,6 +92,10 @@ export interface Store {
   listSales(from?: Date, to?: Date): Promise<Sale[]>;
   createSale(sale: NewSale): Promise<string>;
   cancelSale(id: string): Promise<void>;
+  listClosings(): Promise<CashClosing[]>;
+  saveClosing(c: CashClosing): Promise<void>;
+  /** Reabre o caixa do dia (apaga o fechamento). */
+  deleteClosing(day: string): Promise<void>;
   getGoals(): Promise<Goals>;
   /** amount 0 remove a meta do mês. */
   saveGoal(month: string, amount: number): Promise<void>;

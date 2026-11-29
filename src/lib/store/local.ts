@@ -1,4 +1,4 @@
-import type { Customer, Goals, NewSale, Product, Sale, Settings, Store } from "../types";
+import type { CashClosing, Customer, Goals, NewSale, Product, Sale, Settings, Store } from "../types";
 import { monthKey } from "../format";
 
 /**
@@ -12,12 +12,13 @@ type Data = {
   sales: Sale[];
   settings: Settings;
   goals: Goals;
+  closings: CashClosing[];
 };
 
 const KEY = "saleflow:v1";
 
 function load(): Data {
-  const empty: Data = { products: [], customers: [], sales: [], settings: { businessName: "" }, goals: {} };
+  const empty: Data = { products: [], customers: [], sales: [], settings: { businessName: "" }, goals: {}, closings: [] };
   if (typeof window === "undefined") return empty;
   try {
     const raw = localStorage.getItem(KEY);
@@ -129,6 +130,20 @@ export const localStore: Store = {
     save(d);
   },
 
+  async listClosings() {
+    return [...load().closings].sort((a, b) => b.day.localeCompare(a.day));
+  },
+  async saveClosing(c) {
+    const d = load();
+    d.closings = [...d.closings.filter((x) => x.day !== c.day), c];
+    save(d);
+  },
+  async deleteClosing(day) {
+    const d = load();
+    d.closings = d.closings.filter((x) => x.day !== day);
+    save(d);
+  },
+
   async getGoals() {
     return load().goals;
   },
@@ -199,7 +214,7 @@ export function loadSampleData() {
   const now = new Date();
   const month = (n: number) => monthKey(new Date(now.getFullYear(), now.getMonth() - n, 1));
   const goals = { [month(0)]: 4500, [month(1)]: 4000, [month(2)]: 3500 };
-  save({ products, customers, sales, settings: { businessName: "Lanchonete de exemplo" }, goals });
+  save({ products, customers, sales, settings: { businessName: "Lanchonete de exemplo" }, goals, closings: [] });
 }
 
 /** Apaga tudo o que está guardado no modo de teste. */

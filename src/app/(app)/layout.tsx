@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { useAuth } from "@/components/auth";
 import {
   IconBox,
+  IconCash,
   IconChart,
   IconGear,
   IconHome,
@@ -23,6 +24,7 @@ const NAV = [
   { href: "/vendas", label: "Vendas", icon: IconReceipt },
   { href: "/produtos", label: "Produtos", icon: IconBox },
   { href: "/clientes", label: "Clientes", icon: IconPeople },
+  { href: "/caixa", label: "Caixa", icon: IconCash },
   { href: "/metas", label: "Metas", icon: IconTarget },
   { href: "/relatorios", label: "Relatórios", icon: IconChart },
   { href: "/ajustes", label: "Ajustes", icon: IconGear },
@@ -105,7 +107,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           href="/mais"
           label="Mais"
           icon={IconMenu}
-          active={["/mais", "/clientes", "/metas", "/relatorios", "/ajustes"].some((h) => path.startsWith(h))}
+          active={["/mais", "/clientes", "/caixa", "/metas", "/relatorios", "/ajustes"].some((h) => path.startsWith(h))}
         />
       </nav>
     </div>

@@ -57,6 +57,20 @@ create table if not exists goals (
   primary key (user_id, month)
 );
 
+create table if not exists cash_closings (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  day date not null,
+  opening numeric(12,2) not null default 0,
+  expected numeric(12,2) not null default 0,
+  counted numeric(12,2) not null default 0,
+  totals jsonb not null default '{}',
+  sales_count integer not null default 0,
+  cancelled_count integer not null default 0,
+  note text not null default '',
+  closed_at timestamptz not null default now(),
+  primary key (user_id, day)
+);
+
 create index if not exists sales_user_created on sales (user_id, created_at desc);
 create index if not exists sale_items_sale on sale_items (sale_id);
 
@@ -66,6 +80,7 @@ alter table customers enable row level security;
 alter table sales enable row level security;
 alter table sale_items enable row level security;
 alter table goals enable row level security;
+alter table cash_closings enable row level security;
 
 drop policy if exists "own profiles" on profiles;
 create policy "own profiles" on profiles for all
@@ -85,6 +100,10 @@ create policy "own sale_items" on sale_items for all
 
 drop policy if exists "own goals" on goals;
 create policy "own goals" on goals for all
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists "own cash_closings" on cash_closings;
+create policy "own cash_closings" on cash_closings for all
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Registra uma venda e baixa o estoque numa única operação.

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { PeriodPicker, periodRange, type Period } from "@/components/period";
+import { PERIOD_LABEL, PeriodPicker, periodRange, type Period } from "@/components/period";
+import { ShareImageSheet } from "@/components/share-image";
+import { reportFilename, reportImage } from "@/lib/report-image";
 import { Button, Empty, ErrorNote, PageHeader, Stat } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 import { dayLabel, money } from "@/lib/format";
@@ -13,30 +15,46 @@ import { PAYMENT_LABEL, type Payment, type Sale } from "@/lib/types";
 export default function Relatorios() {
   const [period, setPeriod] = useState<Period>("7d");
   const range = periodRange(period);
+  const [sharing, setSharing] = useState(false);
   const { data, error } = useLoad(() => {
     const r = periodRange(period);
     return store.listSales(r.from, r.to);
   }, [period]);
+  const periodName = PERIOD_LABEL[period];
 
   return (
     <div>
-      <PageHeader
-        title="Relatórios"
-        action={
-          data && data.length > 0 ? (
-            <Button variant="ghost" onClick={() => exportCsv(data)}>
-              Exportar CSV
-            </Button>
-          ) : undefined
-        }
-      />
+      <PageHeader title="Relatórios" />
       <ErrorNote message={error} />
-      <PeriodPicker value={period} onChange={setPeriod} />
+      <div className="flex flex-wrap items-start justify-between gap-x-3">
+        <PeriodPicker value={period} onChange={setPeriod} />
+        {data && data.length > 0 && (
+          <div className="mb-5 flex gap-2">
+            <Button onClick={() => setSharing(true)}>Enviar como imagem</Button>
+            <Button variant="ghost" onClick={() => exportCsv(data)}>
+              CSV
+            </Button>
+          </div>
+        )}
+      </div>
 
       {!data ? (
         <p className="text-muted">Carregando…</p>
       ) : (
         <Report sales={data} from={range.from} days={range.days} />
+      )}
+
+      {sharing && data && (
+        <ShareImageSheet
+          title={`Relatório · ${periodName}`}
+          make={async () => {
+            const { businessName } = await store.getSettings();
+            return reportImage({ business: businessName, periodName, from: range.from, days: range.days, sales: data });
+          }}
+          filename={reportFilename(periodName)}
+          message={`Relatório de vendas · ${periodName}`}
+          onClose={() => setSharing(false)}
+        />
       )}
     </div>
   );
