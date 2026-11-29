@@ -53,8 +53,8 @@ export function Paywall({ email, onRetry }: { email: string; onRetry: () => void
               MAIS ESCOLHIDO
             </span>
             <div className="stamp text-sm font-bold tracking-widest text-green">ANUAL</div>
-            <div className="num mt-1 text-2xl font-semibold text-green">12x R$ 39,90</div>
-            <div className="text-sm text-muted">ou R$ 478,80 à vista no Pix</div>
+            <div className="num mt-1 text-2xl font-semibold text-green">R$ 478,80</div>
+            <div className="text-sm text-muted">à vista no Pix ou em até 12x no cartão</div>
           </a>
           <a
             href={CHECKOUT.semestral}
@@ -63,8 +63,8 @@ export function Paywall({ email, onRetry }: { email: string; onRetry: () => void
             className="block rounded-box border border-line bg-card p-4 hover:border-green"
           >
             <div className="stamp text-sm font-bold tracking-widest text-green">SEMESTRAL</div>
-            <div className="num mt-1 text-2xl font-semibold text-green">6x R$ 49,90</div>
-            <div className="text-sm text-muted">ou R$ 299,40 à vista no Pix</div>
+            <div className="num mt-1 text-2xl font-semibold text-green">R$ 299,40</div>
+            <div className="text-sm text-muted">à vista no Pix ou em até 6x no cartão</div>
           </a>
         </div>
 
