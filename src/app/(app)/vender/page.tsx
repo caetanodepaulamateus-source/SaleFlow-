@@ -9,6 +9,7 @@ import { money, parseMoney, startOfDay } from "@/lib/format";
 import { store } from "@/lib/store";
 import { PAYMENT_LABEL, type Customer, type Payment, type Product, type Sale } from "@/lib/types";
 import { ReceiptSheet } from "@/components/receipt";
+import { formatPhone } from "@/lib/receipt";
 
 type Line = { product: Product; quantity: number };
 
@@ -128,6 +129,7 @@ export default function Vender() {
             subtotal={subtotal}
             setQty={setQty}
             onDone={finished}
+            onCustomersChanged={reload}
           />
         </div>
       </aside>
@@ -149,7 +151,7 @@ export default function Vender() {
       {receipt && <ReceiptSheet sale={receipt} title="Venda registrada" onClose={() => setReceipt(null)} />}
       {sheet && (
         <Sheet title="Fechar venda" onClose={() => setSheet(false)}>
-          <Checkout cart={cart} customers={customers} subtotal={subtotal} setQty={setQty} onDone={finished} />
+          <Checkout cart={cart} customers={customers} subtotal={subtotal} setQty={setQty} onDone={finished} onCustomersChanged={reload} />
         </Sheet>
       )}
     </div>
@@ -162,12 +164,14 @@ function Checkout({
   subtotal,
   setQty,
   onDone,
+  onCustomersChanged,
 }: {
   cart: Line[];
   customers: Customer[];
   subtotal: number;
   setQty: (id: string, q: number) => void;
   onDone: (total: number, saleId: string) => void;
+  onCustomersChanged: () => void;
 }) {
   const [payment, setPayment] = useState<Payment>("pix");
   const [customerId, setCustomerId] = useState("");
@@ -242,21 +246,16 @@ function Checkout({
         </div>
       </Field>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Cliente">
-          <select className={inputClass} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-            <option value="">Sem cliente</option>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Desconto (R$)">
-          <Input inputMode="decimal" placeholder="0,00" value={discountText} onChange={(e) => setDiscountText(e.target.value)} />
-        </Field>
-      </div>
+      <CustomerPicker
+        customers={customers}
+        value={customerId}
+        onChange={setCustomerId}
+        onSaved={onCustomersChanged}
+      />
+
+      <Field label="Desconto (R$)">
+        <Input inputMode="decimal" placeholder="0,00" value={discountText} onChange={(e) => setDiscountText(e.target.value)} />
+      </Field>
 
       <div className="border-t-2 border-ink pt-3">
         {discount > 0 && (
@@ -275,5 +274,110 @@ function Checkout({
         {busy ? "Registrando…" : "Concluir venda"}
       </Button>
     </div>
+  );
+}
+
+/** Escolhe o cliente da venda, ou cadastra um novo (nome + WhatsApp) ali mesmo. */
+function CustomerPicker({
+  customers,
+  value,
+  onChange,
+  onSaved,
+}: {
+  customers: Customer[];
+  value: string;
+  onChange: (id: string) => void;
+  onSaved: () => void;
+}) {
+  const selected = customers.find((c) => c.id === value) ?? null;
+  // null: fechado · "novo": cadastrar · Customer: completar o WhatsApp de quem já existe
+  const [form, setForm] = useState<"novo" | Customer | null>(null);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function open(target: "novo" | Customer) {
+    setForm(target);
+    setName(target === "novo" ? "" : target.name);
+    setPhone(target === "novo" ? "" : target.phone);
+    setError(null);
+  }
+
+  async function save() {
+    if (!form || !name.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const base = form === "novo" ? { email: "", notes: "" } : { email: form.email, notes: form.notes };
+      const id = await store.saveCustomer({ ...base, name: name.trim(), phone: formatPhone(phone) }, form === "novo" ? undefined : form.id);
+      onSaved();
+      onChange(id);
+      setForm(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (form) {
+    return (
+      <div className="space-y-3 rounded-box border border-ink bg-paper p-3">
+        <div className="text-[13px] font-semibold uppercase tracking-wide text-muted">
+          {form === "novo" ? "Novo cliente" : "WhatsApp do cliente"}
+        </div>
+        <ErrorNote message={error} />
+        <Input placeholder="Nome do cliente" value={name} onChange={(e) => setName(e.target.value)} autoFocus={form === "novo"} />
+        <Input
+          type="tel"
+          inputMode="tel"
+          placeholder="WhatsApp: (11) 98888-1234"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          autoFocus={form !== "novo"}
+        />
+        <div className="flex gap-2">
+          <Button type="button" className="flex-1" disabled={busy || !name.trim()} onClick={save}>
+            Salvar cliente
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setForm(null)}>
+            Cancelar
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Field label="Cliente">
+      <div className="flex gap-2">
+        <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Sem cliente</option>
+          {customers.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <Button type="button" variant="ghost" className="shrink-0" onClick={() => open("novo")}>
+          + Novo
+        </Button>
+      </div>
+      {selected && (
+        <span className="mt-1 block text-xs text-muted">
+          {selected.phone ? (
+            <>WhatsApp: <span className="num">{selected.phone}</span> · o comprovante já vai para este número</>
+          ) : (
+            <>
+              Sem WhatsApp cadastrado.{" "}
+              <button type="button" className="font-semibold text-ink underline underline-offset-2" onClick={() => open(selected)}>
+                Adicionar
+              </button>
+            </>
+          )}
+        </span>
+      )}
+    </Field>
   );
 }

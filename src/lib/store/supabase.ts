@@ -67,7 +67,11 @@ export function supabaseStore(db: SupabaseClient): Store {
     },
     async saveCustomer(c, id) {
       const row = { name: c.name, phone: c.phone, email: c.email, notes: c.notes };
-      check(id ? await db.from("customers").update(row).eq("id", id) : await db.from("customers").insert(row));
+      if (id) {
+        check(await db.from("customers").update(row).eq("id", id));
+        return id;
+      }
+      return (check(await db.from("customers").insert(row).select("id").single()) as any).id as string;
     },
     async deleteCustomer(id) {
       check(await db.from("customers").delete().eq("id", id));

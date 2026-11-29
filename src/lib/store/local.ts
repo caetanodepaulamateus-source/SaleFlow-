@@ -59,9 +59,11 @@ export const localStore: Store = {
   },
   async saveCustomer(input, cid) {
     const d = load();
+    const newId = cid ?? id();
     if (cid) d.customers = d.customers.map((c) => (c.id === cid ? { ...c, ...input } : c));
-    else d.customers.push({ ...input, id: id(), createdAt: now() });
+    else d.customers.push({ ...input, id: newId, createdAt: now() });
     save(d);
+    return newId;
   },
   async deleteCustomer(cid) {
     const d = load();

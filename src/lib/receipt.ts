@@ -35,3 +35,12 @@ export function whatsappLink(text: string, phone = "") {
   const n = normalizePhone(phone);
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }
+
+/** Deixa o telefone no formato (11) 91234-5678 quando for um número brasileiro. */
+export function formatPhone(raw: string) {
+  let d = raw.replace(/\D/g, "");
+  if (d.length === 13 && d.startsWith("55")) d = d.slice(2);
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return raw.trim();
+}

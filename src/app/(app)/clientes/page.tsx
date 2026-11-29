@@ -5,6 +5,7 @@ import { IconSearch } from "@/components/icons";
 import { Button, ConfirmButton, Empty, ErrorNote, Field, Input, inputClass, PageHeader, Sheet } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 import { dateTime, money } from "@/lib/format";
+import { formatPhone } from "@/lib/receipt";
 import { store } from "@/lib/store";
 import type { Customer, Sale } from "@/lib/types";
 
@@ -125,7 +126,9 @@ function CustomerForm({
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          run(() => store.saveCustomer({ ...form, name: form.name.trim() }, customer?.id));
+          run(async () => {
+            await store.saveCustomer({ ...form, name: form.name.trim(), phone: formatPhone(form.phone) }, customer?.id);
+          });
         }}
       >
         <ErrorNote message={error} />
@@ -133,8 +136,8 @@ function CustomerForm({
           <Input required autoFocus={!customer} value={form.name} onChange={set("name")} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Telefone">
-            <Input type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} />
+          <Field label="WhatsApp">
+            <Input type="tel" inputMode="tel" placeholder="(11) 98888-1234" value={form.phone} onChange={set("phone")} />
           </Field>
           <Field label="E-mail">
             <Input type="email" value={form.email} onChange={set("email")} />

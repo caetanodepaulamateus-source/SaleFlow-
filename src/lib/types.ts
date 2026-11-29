@@ -68,7 +68,8 @@ export interface Store {
   saveProduct(input: ProductInput, id?: string): Promise<void>;
   deleteProduct(id: string): Promise<void>;
   listCustomers(): Promise<Customer[]>;
-  saveCustomer(input: CustomerInput, id?: string): Promise<void>;
+  /** Devolve o id do cliente salvo. */
+  saveCustomer(input: CustomerInput, id?: string): Promise<string>;
   deleteCustomer(id: string): Promise<void>;
   /** Vendas entre `from` (inclusive) e `to` (exclusive), mais recentes primeiro. */
   listSales(from?: Date, to?: Date): Promise<Sale[]>;

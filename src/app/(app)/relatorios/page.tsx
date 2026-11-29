@@ -6,6 +6,7 @@ import { Button, Empty, ErrorNote, PageHeader, Stat } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 import { dayLabel, money } from "@/lib/format";
 import { byDay, byPayment, summarize, topProducts } from "@/lib/stats";
+import { saveFile } from "@/lib/save-file";
 import { store } from "@/lib/store";
 import { PAYMENT_LABEL, type Payment, type Sale } from "@/lib/types";
 
@@ -22,7 +23,7 @@ export default function Relatorios() {
       <PageHeader
         title="Relatórios"
         action={
-          data && data.length > 0 && process.env.NEXT_PUBLIC_DEMO !== "1" ? (
+          data && data.length > 0 ? (
             <Button variant="ghost" onClick={() => exportCsv(data)}>
               Exportar CSV
             </Button>
@@ -156,10 +157,7 @@ function exportCsv(sales: Sale[]) {
   }
   // Ponto e vírgula + BOM para abrir certinho no Excel em português.
   const csv = "﻿" + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(";")).join("\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `vendas-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  saveFile(`vendas-${new Date().toISOString().slice(0, 10)}.csv`, new Blob([csv], { type: "text/csv;charset=utf-8" })).catch(
+    () => {},
+  );
 }
