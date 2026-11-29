@@ -1,5 +1,7 @@
 // Gera demo/dist/index.html: o app inteiro num único arquivo, sem servidor.
 // Uso: npm run demo
+// Com NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY no ambiente, sai a
+// versão de verdade (com login). OUT_DIR muda a pasta de saída.
 import { build } from "esbuild";
 import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -7,7 +9,9 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const out = path.join(root, "demo/dist");
+const out = path.resolve(root, process.env.OUT_DIR || "demo/dist");
+const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 mkdirSync(out, { recursive: true });
 
 const js = await build({
@@ -27,13 +31,12 @@ const js = await build({
   },
   define: {
     "process.env.NODE_ENV": '"production"',
-    "process.env.NEXT_PUBLIC_SUPABASE_URL": "undefined",
-    "process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY": "undefined",
-    "process.env.NEXT_PUBLIC_DEMO": '"1"',
+    "process.env.NEXT_PUBLIC_SUPABASE_URL": sbUrl ? JSON.stringify(sbUrl) : "undefined",
+    "process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY": sbKey ? JSON.stringify(sbKey) : "undefined",
   },
 });
 
-execSync(`npx @tailwindcss/cli -i src/app/globals.css -o demo/dist/app.css --minify`, {
+execSync(`npx @tailwindcss/cli -i src/app/globals.css -o "${path.join(out, "app.css")}" --minify`, {
   cwd: root,
   stdio: "inherit",
 });

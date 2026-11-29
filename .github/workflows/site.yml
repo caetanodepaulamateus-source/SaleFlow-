@@ -1,4 +1,7 @@
-# Publica a página de vendas e o app (modo de teste) no GitHub Pages.
+# Publica no GitHub Pages:
+#   /       página de vendas
+#   /app/   app de verdade (com login no Supabase)
+#   /demo/  app de exemplo (dados só no navegador)
 # Endereço: https://caetanodepaulamateus-source.github.io/SaleFlow-/
 name: Publicar site
 
@@ -26,12 +29,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run demo
+      - name: App de exemplo
+        run: npm run demo
+        env:
+          OUT_DIR: _site/demo
+      - name: App com login
+        run: npm run demo
+        env:
+          OUT_DIR: _site/app
+          # Chaves públicas do Supabase (podem ficar no código).
+          NEXT_PUBLIC_SUPABASE_URL: https://gkjvacziashfskirjfhj.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_jGvQL1HEcXhg3h5E0nrRzA_pjnbd9z1
       - name: Montar o site
         run: |
-          mkdir -p _site/app
           cp -r landing/* _site/
-          cp demo/dist/index.html _site/app/index.html
+          rm -f _site/app/app.css _site/demo/app.css
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

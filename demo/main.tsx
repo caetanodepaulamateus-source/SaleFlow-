@@ -14,6 +14,7 @@ import Mais from "@/app/(app)/mais/page";
 import Metas from "@/app/(app)/metas/page";
 import Caixa from "@/app/(app)/caixa/page";
 import { AuthProvider } from "@/components/auth";
+import Entrar from "@/app/entrar/page";
 
 const PAGES: Record<string, () => React.ReactNode> = {
   "/": Inicio,
@@ -34,6 +35,13 @@ function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [path]);
+  if (path === "/entrar") {
+    return (
+      <AuthProvider>
+        <Entrar />
+      </AuthProvider>
+    );
+  }
   return (
     <AuthProvider>
       <AppLayout>

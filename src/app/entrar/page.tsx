@@ -30,7 +30,11 @@ export default function EntrarPage() {
     const res =
       mode === "entrar"
         ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password });
+        : await supabase.auth.signUp({
+            email,
+            password,
+            options: { emailRedirectTo: location.origin + location.pathname.replace(/entrar\/?$/, "") },
+          });
     setBusy(false);
     if (res.error) {
       setError(
