@@ -4,7 +4,7 @@
 // versão de verdade (com login). OUT_DIR muda a pasta de saída.
 import { build } from "esbuild";
 import { execSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -49,6 +49,13 @@ const html = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SaleFlow</title>
+<meta name="theme-color" content="#17402f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SaleFlow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
@@ -62,4 +69,33 @@ const html = `<!DOCTYPE html>
 </html>
 `;
 writeFileSync(path.join(out, "index.html"), html);
+
+// Ícone e manifesto para "Adicionar à tela de início" mostrar a logo.
+for (const f of ["icon-192.png", "icon-512.png", "apple-touch-icon.png"]) {
+  copyFileSync(path.join(root, "public", f), path.join(out, f));
+}
+const appName = sbUrl ? "SaleFlow" : "SaleFlow (exemplo)";
+writeFileSync(
+  path.join(out, "manifest.webmanifest"),
+  JSON.stringify(
+    {
+      name: appName,
+      short_name: "SaleFlow",
+      description: "Controle de vendas, produtos e clientes.",
+      start_url: "./",
+      scope: "./",
+      display: "standalone",
+      background_color: "#f7f3ea",
+      theme_color: "#17402f",
+      lang: "pt-BR",
+      icons: [
+        { src: "icon-192.png", sizes: "192x192", type: "image/png" },
+        { src: "icon-512.png", sizes: "512x512", type: "image/png" },
+        { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      ],
+    },
+    null,
+    2,
+  ),
+);
 console.log(`demo/dist/index.html (${Math.round(html.length / 1024)} KB)`);
