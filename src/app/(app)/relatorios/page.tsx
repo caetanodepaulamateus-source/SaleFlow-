@@ -51,7 +51,7 @@ function Report({ sales, from, days }: { sales: Sale[]; from: Date; days: number
 
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-2 gap-5 rounded-box border border-ink bg-card p-5 md:grid-cols-4">
+      <div className="grid gap-2.5 rounded-box border border-ink bg-card p-5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
         <Stat label="Faturamento" value={money(s.revenue)} />
         <Stat label="Lucro estimado" value={money(s.profit)} note={s.revenue ? `Margem de ${margin.toFixed(0)}%` : undefined} />
         <Stat label="Vendas" value={String(s.count)} note={`${s.items} itens`} />

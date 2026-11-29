@@ -52,8 +52,8 @@ export default function Vender() {
   }
 
   return (
-    <div className="md:grid md:grid-cols-[1fr_360px] md:gap-8">
-      <div>
+    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8">
+      <div className={cart.length ? "pb-20 xl:pb-0" : ""}>
         <PageHeader title="Nova venda" />
         <ErrorNote message={error} />
 
@@ -86,7 +86,7 @@ export default function Vender() {
             </Link>
           </Empty>
         ) : (
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
             {filtered.map((p) => {
               const inCart = cart.find((l) => l.product.id === p.id)?.quantity ?? 0;
               return (
@@ -102,8 +102,8 @@ export default function Vender() {
                         {inCart}
                       </span>
                     )}
-                    <span className="pr-7 font-medium leading-snug">{p.name}</span>
-                    <span className="num mt-2 font-semibold">{money(p.price)}</span>
+                    <span className="w-full break-words pr-7 font-medium leading-snug">{p.name}</span>
+                    <span className="num mt-2 whitespace-nowrap font-semibold">{money(p.price)}</span>
                     <span className={`text-xs ${p.stock <= 0 ? "text-brick" : "text-muted"}`}>
                       {p.stock} em estoque
                     </span>
@@ -116,7 +116,7 @@ export default function Vender() {
       </div>
 
       {/* Computador: carrinho ao lado */}
-      <aside className="hidden md:block">
+      <aside className="hidden xl:block">
         <div className="sticky top-8 rounded-box border border-ink bg-card p-4">
           <Checkout
             cart={cart}
@@ -130,7 +130,7 @@ export default function Vender() {
 
       {/* Celular: barra fixa com o total */}
       {cart.length > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-ink bg-card p-3 md:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-ink bg-card p-3 md:bottom-0 md:left-56 xl:hidden">
           <button
             className="flex h-12 w-full items-center justify-between rounded-box bg-brick px-4 font-semibold text-white"
             onClick={() => setSheet(true)}

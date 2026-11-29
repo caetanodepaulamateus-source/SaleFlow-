@@ -72,7 +72,7 @@ export default function Inicio() {
             ? "Sem vendas ontem para comparar."
             : `${diff >= 0 ? "+" : ""}${diff.toFixed(0)}% em relação a ontem (${money(y.revenue)})`}
         </div>
-        <div className="mt-5 grid grid-cols-3 gap-3 md:gap-4">
+        <div className="mt-5 grid gap-2.5 sm:grid-cols-3 sm:gap-4">
           <Stat label="Vendas" value={String(s.count)} />
           <Stat label="Ticket médio" value={money(s.ticket)} />
           <Stat label="Lucro" value={money(s.profit)} />

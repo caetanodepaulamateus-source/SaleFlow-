@@ -116,11 +116,17 @@ export function ErrorNote({ message }: { message: string | null }) {
 }
 
 export function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+  // Celular: uma linha (rótulo à esquerda, valor à direita). Telas maiores: coluna.
   return (
-    <div className="min-w-0 border-l-2 border-ink pl-2.5 md:pl-3">
-      <div className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted md:text-[12px]">{label}</div>
-      <div className="num mt-0.5 truncate text-[17px] font-semibold sm:text-2xl md:text-[28px]">{value}</div>
-      {note && <div className="text-xs text-muted">{note}</div>}
+    <div className="flex min-w-0 items-baseline justify-between gap-3 border-l-2 border-ink pl-2.5 sm:block md:pl-3">
+      <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">
+        {label}
+        {note && <span className="ml-1 font-normal normal-case tracking-normal sm:hidden">· {note}</span>}
+      </div>
+      <div className="num whitespace-nowrap text-lg font-semibold sm:mt-0.5 sm:text-xl md:text-lg lg:text-2xl xl:text-[28px]">
+        {value}
+      </div>
+      {note && <div className="hidden text-xs text-muted sm:block">{note}</div>}
     </div>
   );
 }
