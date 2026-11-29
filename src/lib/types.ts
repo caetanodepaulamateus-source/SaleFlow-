@@ -59,6 +59,9 @@ export type NewSale = {
 
 export type Settings = { businessName: string };
 
+/** Meta de faturamento por mês. Chave: "2026-11". */
+export type Goals = Record<string, number>;
+
 export interface Store {
   mode: "local" | "supabase";
   listProducts(): Promise<Product[]>;
@@ -71,6 +74,9 @@ export interface Store {
   listSales(from?: Date, to?: Date): Promise<Sale[]>;
   createSale(sale: NewSale): Promise<string>;
   cancelSale(id: string): Promise<void>;
+  getGoals(): Promise<Goals>;
+  /** amount 0 remove a meta do mês. */
+  saveGoal(month: string, amount: number): Promise<void>;
   getSettings(): Promise<Settings>;
   saveSettings(s: Settings): Promise<void>;
 }

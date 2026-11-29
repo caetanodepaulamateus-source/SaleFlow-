@@ -50,6 +50,13 @@ create table if not exists sale_items (
   unit_cost numeric(12,2) not null default 0
 );
 
+create table if not exists goals (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  month text not null check (month ~ '^\d{4}-\d{2}$'),
+  amount numeric(12,2) not null check (amount > 0),
+  primary key (user_id, month)
+);
+
 create index if not exists sales_user_created on sales (user_id, created_at desc);
 create index if not exists sale_items_sale on sale_items (sale_id);
 
@@ -58,6 +65,7 @@ alter table products enable row level security;
 alter table customers enable row level security;
 alter table sales enable row level security;
 alter table sale_items enable row level security;
+alter table goals enable row level security;
 
 drop policy if exists "own profiles" on profiles;
 create policy "own profiles" on profiles for all
@@ -73,6 +81,10 @@ create policy "own sales" on sales for all
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 drop policy if exists "own sale_items" on sale_items;
 create policy "own sale_items" on sale_items for all
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists "own goals" on goals;
+create policy "own goals" on goals for all
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Registra uma venda e baixa o estoque numa única operação.

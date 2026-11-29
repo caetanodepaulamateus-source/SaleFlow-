@@ -37,3 +37,18 @@ export function addDays(d: Date, n: number) {
   x.setDate(x.getDate() + n);
   return x;
 }
+
+/** "2026-11" no fuso local. */
+export const monthKey = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+export const monthName = (key: string, withYear = true) => {
+  const [y, m] = key.split("-").map(Number);
+  const s = new Date(y, m - 1, 1).toLocaleDateString("pt-BR", withYear ? { month: "long", year: "numeric" } : { month: "long" });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+export const shiftMonth = (key: string, n: number) => {
+  const [y, m] = key.split("-").map(Number);
+  return monthKey(new Date(y, m - 1 + n, 1));
+};

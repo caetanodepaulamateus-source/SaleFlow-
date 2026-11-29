@@ -13,6 +13,7 @@ import {
   IconPeople,
   IconPlus,
   IconReceipt,
+  IconTarget,
 } from "@/components/icons";
 import { store } from "@/lib/store";
 
@@ -22,6 +23,7 @@ const NAV = [
   { href: "/vendas", label: "Vendas", icon: IconReceipt },
   { href: "/produtos", label: "Produtos", icon: IconBox },
   { href: "/clientes", label: "Clientes", icon: IconPeople },
+  { href: "/metas", label: "Metas", icon: IconTarget },
   { href: "/relatorios", label: "Relatórios", icon: IconChart },
   { href: "/ajustes", label: "Ajustes", icon: IconGear },
 ];
@@ -103,7 +105,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           href="/mais"
           label="Mais"
           icon={IconMenu}
-          active={["/mais", "/clientes", "/relatorios", "/ajustes"].some((h) => path.startsWith(h))}
+          active={["/mais", "/clientes", "/metas", "/relatorios", "/ajustes"].some((h) => path.startsWith(h))}
         />
       </nav>
     </div>

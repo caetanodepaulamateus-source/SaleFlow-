@@ -4,23 +4,27 @@ import Link from "next/link";
 import { useAuth } from "@/components/auth";
 import { useLoad } from "@/components/use-load";
 import { Button, Empty, ErrorNote, Stat } from "@/components/ui";
-import { addDays, money, startOfDay, time } from "@/lib/format";
+import { addDays, money, monthKey, monthName, startOfDay, time } from "@/lib/format";
+import { goalProgress } from "@/lib/goals";
 import { summarize } from "@/lib/stats";
 import { store } from "@/lib/store";
 import { loadSampleData } from "@/lib/store/local";
-import { PAYMENT_LABEL } from "@/lib/types";
+import { PAYMENT_LABEL, type Sale } from "@/lib/types";
 
 export default function Inicio() {
   const { user } = useAuth();
   const { data, error, reload } = useLoad(async () => {
     const today = startOfDay();
-    const [sales, yesterday, products, settings] = await Promise.all([
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const [sales, yesterday, products, settings, goals, monthSales] = await Promise.all([
       store.listSales(today),
       store.listSales(addDays(today, -1), today),
       store.listProducts(),
       store.getSettings(),
+      store.getGoals(),
+      store.listSales(monthStart),
     ]);
-    return { sales, yesterday, products, settings };
+    return { sales, yesterday, products, settings, goals, monthSales };
   }, [user?.id]);
 
   const today = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
@@ -78,6 +82,8 @@ export default function Inicio() {
           <Stat label="Lucro" value={money(s.profit)} />
         </div>
       </section>
+
+      <GoalCard goal={data.goals[monthKey()] ?? 0} sales={data.monthSales} />
 
       <Link
         href="/vender"
@@ -137,5 +143,48 @@ export default function Inicio() {
         </section>
       </div>
     </div>
+  );
+}
+
+function GoalCard({ goal, sales }: { goal: number; sales: Sale[] }) {
+  const key = monthKey();
+  const month = monthName(key, false).toLowerCase();
+  if (!goal) {
+    return (
+      <Link
+        href="/metas"
+        className="mb-6 flex items-center justify-between rounded-box border border-dashed border-ink/40 px-5 py-4 hover:border-ink"
+      >
+        <span>
+          <b>Defina sua meta de {month}</b>
+          <span className="block text-sm text-muted">Acompanhe quanto falta para chegar lá.</span>
+        </span>
+        <span className="text-xl">›</span>
+      </Link>
+    );
+  }
+  const p = goalProgress(key, goal, sales);
+  const hit = p.sold >= goal;
+  return (
+    <Link href="/metas" className="mb-6 block rounded-box border border-line bg-card px-5 py-4 hover:border-ink">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[12px] font-semibold uppercase tracking-wide text-muted">Meta de {month}</span>
+        <span className={`num text-xl font-semibold ${hit ? "text-leaf" : ""}`}>{p.pct.toFixed(0)}%</span>
+      </div>
+      <div className="relative mt-2 h-2.5 bg-line">
+        <div className={`h-full ${hit ? "bg-leaf" : "bg-brick"}`} style={{ width: `${Math.min(p.pct, 100)}%` }} />
+        {!hit && <div className="absolute -top-1 h-[18px] w-0.5 bg-ink" style={{ left: `${(p.elapsed / p.daysInMonth) * 100}%` }} />}
+      </div>
+      <div className="mt-2 text-sm text-muted">
+        {hit ? (
+          <span className="font-semibold text-leaf">Meta batida! {money(p.sold)} de {money(goal)}.</span>
+        ) : (
+          <>
+            Faltam <b className="num text-ink">{money(p.remaining)}</b> · <span className="num">{money(p.perDay)}</span> por dia
+            {p.pace >= 0 ? " · no ritmo" : " · abaixo do ritmo"}
+          </>
+        )}
+      </div>
+    </Link>
   );
 }

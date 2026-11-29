@@ -100,6 +100,19 @@ export function supabaseStore(db: SupabaseClient): Store {
       check(await db.rpc("cancel_sale", { p_sale_id: id }));
     },
 
+    async getGoals() {
+      const out: Record<string, number> = {};
+      for (const r of rows(await db.from("goals").select("month, amount"))) out[r.month] = Number(r.amount);
+      return out;
+    },
+    async saveGoal(month, amount) {
+      check(
+        amount > 0
+          ? await db.from("goals").upsert({ month, amount }, { onConflict: "user_id,month" })
+          : await db.from("goals").delete().eq("month", month),
+      );
+    },
+
     async getSettings() {
       const row = check(await db.from("profiles").select("business_name").maybeSingle()) as any;
       return { businessName: row?.business_name ?? "" };

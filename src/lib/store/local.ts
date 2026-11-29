@@ -1,4 +1,5 @@
-import type { Customer, NewSale, Product, Sale, Settings, Store } from "../types";
+import type { Customer, Goals, NewSale, Product, Sale, Settings, Store } from "../types";
+import { monthKey } from "../format";
 
 /**
  * Modo de teste: guarda tudo no próprio navegador (localStorage).
@@ -10,12 +11,13 @@ type Data = {
   customers: Customer[];
   sales: Sale[];
   settings: Settings;
+  goals: Goals;
 };
 
 const KEY = "saleflow:v1";
 
 function load(): Data {
-  const empty: Data = { products: [], customers: [], sales: [], settings: { businessName: "" } };
+  const empty: Data = { products: [], customers: [], sales: [], settings: { businessName: "" }, goals: {} };
   if (typeof window === "undefined") return empty;
   try {
     const raw = localStorage.getItem(KEY);
@@ -125,6 +127,16 @@ export const localStore: Store = {
     save(d);
   },
 
+  async getGoals() {
+    return load().goals;
+  },
+  async saveGoal(month, amount) {
+    const d = load();
+    if (amount > 0) d.goals[month] = amount;
+    else delete d.goals[month];
+    save(d);
+  },
+
   async getSettings() {
     return load().settings;
   },
@@ -135,7 +147,7 @@ export const localStore: Store = {
   },
 };
 
-/** Preenche o modo de teste com uma lanchonete de exemplo (2 semanas de vendas). */
+/** Preenche o modo de teste com uma lanchonete de exemplo (cerca de 3 meses de vendas). */
 export function loadSampleData() {
   const t0 = new Date().toISOString();
   const products: Product[] = (
@@ -154,7 +166,7 @@ export function loadSampleData() {
   ];
   const pays = ["pix", "dinheiro", "debito", "credito"] as const;
   const sales: Sale[] = [];
-  for (let d = 0; d < 14; d++) {
+  for (let d = 0; d < 90; d++) {
     for (let k = 0; k < 3 + ((d * 7) % 5); k++) {
       const t = new Date();
       t.setDate(t.getDate() - d);
@@ -182,7 +194,10 @@ export function loadSampleData() {
       });
     }
   }
-  save({ products, customers, sales, settings: { businessName: "Lanchonete de exemplo" } });
+  const now = new Date();
+  const month = (n: number) => monthKey(new Date(now.getFullYear(), now.getMonth() - n, 1));
+  const goals = { [month(0)]: 4500, [month(1)]: 4000, [month(2)]: 3500 };
+  save({ products, customers, sales, settings: { businessName: "Lanchonete de exemplo" }, goals });
 }
 
 /** Apaga tudo o que está guardado no modo de teste. */
