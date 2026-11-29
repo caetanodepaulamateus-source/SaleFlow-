@@ -5,7 +5,7 @@ import { byDay, byPayment, summarize, topProducts } from "./stats";
 import { PAYMENT_LABEL, type Payment, type Sale } from "./types";
 
 /** Resumo do período em PNG, para mandar pelo WhatsApp. */
-export function reportImage(o: { business: string; periodName: string; from: Date; days: number; sales: Sale[] }) {
+export function reportImage(o: { business: string; periodName: string; from: Date; days: number; sales: Sale[]; title?: string }) {
   const s = summarize(o.sales);
   const daily = byDay(o.sales, o.from, o.days);
   const pay = byPayment(o.sales);
@@ -17,7 +17,7 @@ export function reportImage(o: { business: string; periodName: string; from: Dat
       : `${dayLabel(o.from)} a ${last.toLocaleDateString("pt-BR")}`;
 
   return cardImage((p) => {
-    header(p, o.business, `Relatório · ${o.periodName}`, range);
+    header(p, o.business, o.title ?? `Relatório · ${o.periodName}`, range);
     p.dashed();
 
     p.caps("Faturamento", "center");
