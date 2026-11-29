@@ -69,7 +69,7 @@ export default function Caixa() {
       <ErrorNote message={error ?? actionError} />
       <p className="-mt-2 mb-5 text-muted first-letter:uppercase">{label}</p>
 
-      <section className="rounded-box border border-ink bg-card p-5">
+      <section className="rounded-box border-2 border-green bg-card p-5">
         <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">
           {closedToday
             ? `Caixa fechado às ${new Date(closedToday.closedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`

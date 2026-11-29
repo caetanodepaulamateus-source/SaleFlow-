@@ -49,8 +49,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="md:flex">
       {/* Computador: barra lateral */}
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-line bg-card px-3 py-5 md:flex">
-        <Wordmark />
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col bg-green px-3 py-5 text-paper md:flex">
+        <Wordmark light />
         <nav className="mt-6 flex flex-col gap-0.5">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = isActive(path, href);
@@ -61,10 +61,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 href={href}
                 className={`flex h-10 items-center gap-3 rounded-box px-3 text-[15px] font-medium ${
                   isSell
-                    ? "my-2 bg-green font-semibold text-lime hover:bg-green-dark"
+                    ? "my-2 bg-lime font-semibold text-green hover:bg-lime-dark"
                     : active
-                      ? "bg-green/10 font-semibold text-green"
-                      : "text-ink/80 hover:bg-paper"
+                      ? "bg-white/10 font-semibold text-lime"
+                      : "text-paper/80 hover:bg-white/5 hover:text-paper"
                 }`}
               >
                 <Icon className="h-[19px] w-[19px]" />
@@ -74,17 +74,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
         {store.mode === "local" && (
-          <p className="mt-auto border-t border-line pt-3 text-xs leading-snug text-muted">
+          <p className="mt-auto border-t border-white/15 pt-3 text-xs leading-snug text-paper/60">
             Modo de teste: os dados ficam só neste navegador.
           </p>
         )}
       </aside>
 
       {/* Celular: topo */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-paper/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
-        <Wordmark />
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-green px-4 pt-[env(safe-area-inset-top)] md:hidden">
+        <Wordmark light />
         {store.mode === "local" && (
-          <span className="rounded-box border border-amber/40 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber">
+          <span className="rounded-box border border-lime/50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-lime">
             Teste
           </span>
         )}
@@ -98,7 +98,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Tab href="/vendas" label="Vendas" icon={IconReceipt} active={isActive(path, "/vendas")} />
         <Link
           href="/vender"
-          className="-mt-5 mx-auto flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-paper bg-green text-lime"
+          className="-mt-5 mx-auto flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-card bg-lime text-green shadow-md"
           aria-label="Nova venda"
         >
           <IconPlus className="h-7 w-7" />
@@ -129,20 +129,21 @@ function Tab({
   return (
     <Link
       href={href}
-      className={`flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-        active ? "text-ink" : "text-muted"
+      className={`relative flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+        active ? "text-green" : "text-muted"
       }`}
     >
+      {active && <span className="absolute inset-x-5 top-0 h-[3px] rounded-b bg-green" />}
       <Icon className="h-[22px] w-[22px]" />
       {label}
     </Link>
   );
 }
 
-function Wordmark() {
+function Wordmark({ light = false }: { light?: boolean }) {
   return (
     <Link href="/" className="flex items-center px-1">
-      <Logo />
+      <Logo light={light} />
     </Link>
   );
 }

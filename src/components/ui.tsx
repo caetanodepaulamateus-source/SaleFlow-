@@ -72,7 +72,7 @@ export function Sheet({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 md:items-center" onClick={onClose}>
       <div
-        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border-t-4 border-ink bg-paper p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:max-w-lg md:rounded-box md:border md:border-t-4"
+        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border-t-4 border-green bg-paper p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:max-w-lg md:rounded-box md:border md:border-t-4"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={title}
@@ -91,8 +91,8 @@ export function Sheet({
 
 export function PageHeader({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex items-end justify-between gap-3 border-b-2 border-ink pb-3">
-      <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">{title}</h1>
+    <div className="mb-5 flex items-end justify-between gap-3 border-b-2 border-green pb-3">
+      <h1 className="text-2xl font-extrabold tracking-tight text-green md:text-3xl">{title}</h1>
       {action}
     </div>
   );
@@ -118,15 +118,15 @@ export function ErrorNote({ message }: { message: string | null }) {
 export function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   // Celular: uma linha (rótulo à esquerda, valor à direita). Telas maiores: coluna.
   return (
-    <div className="flex min-w-0 items-baseline justify-between gap-3 border-l-2 border-ink pl-2.5 sm:block md:pl-3">
-      <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">
+    <div className="flex min-w-0 items-baseline justify-between gap-3 border-l-2 border-current/40 pl-2.5 sm:block md:pl-3">
+      <div className="text-[12px] font-semibold uppercase tracking-wide opacity-70">
         {label}
         {note && <span className="ml-1 font-normal normal-case tracking-normal sm:hidden">· {note}</span>}
       </div>
       <div className="num whitespace-nowrap text-lg font-semibold sm:mt-0.5 sm:text-xl md:text-lg lg:text-2xl xl:text-[28px]">
         {value}
       </div>
-      {note && <div className="hidden text-xs text-muted sm:block">{note}</div>}
+      {note && <div className="hidden text-xs opacity-70 sm:block">{note}</div>}
     </div>
   );
 }

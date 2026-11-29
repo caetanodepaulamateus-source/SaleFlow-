@@ -28,11 +28,11 @@ export function Mark({ className = "h-8 w-8", color = "#17402f" }: { className?:
 }
 
 /** Marca + nome, como no cabeçalho. */
-export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
+export function Logo({ size = "md", light = false }: { size?: "md" | "lg"; light?: boolean }) {
   const lg = size === "lg";
   return (
-    <span className="inline-flex items-center gap-2 text-green">
-      <Mark className={lg ? "h-12 w-12" : "h-8 w-8"} />
+    <span className={`inline-flex items-center gap-2 ${light ? "text-paper" : "text-green"}`}>
+      <Mark className={lg ? "h-12 w-12" : "h-8 w-8"} color={light ? "#d2ec5c" : "#17402f"} />
       <span className={`stamp font-bold uppercase ${lg ? "text-[30px] tracking-[0.12em]" : "text-[19px] tracking-[0.1em]"}`}>
         SaleFlow
       </span>

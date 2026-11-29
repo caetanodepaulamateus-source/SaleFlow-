@@ -70,10 +70,10 @@ export default function Inicio() {
         </section>
       )}
 
-      <section className="mb-6 rounded-box border border-ink bg-card p-5">
-        <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">Vendeu hoje</div>
-        <div className="num mt-1 text-[44px] font-semibold leading-none md:text-[56px]">{money(s.revenue)}</div>
-        <div className="mt-2 text-sm text-muted">
+      <section className="mb-6 rounded-box bg-green p-5 text-paper">
+        <div className="text-[12px] font-semibold uppercase tracking-wide text-paper/70">Vendeu hoje</div>
+        <div className="num mt-1 text-[44px] font-semibold leading-none text-lime md:text-[56px]">{money(s.revenue)}</div>
+        <div className="mt-2 text-sm text-paper/70">
           {diff === null
             ? "Sem vendas ontem para comparar."
             : `${diff >= 0 ? "+" : ""}${diff.toFixed(0)}% em relação a ontem (${money(y.revenue)})`}

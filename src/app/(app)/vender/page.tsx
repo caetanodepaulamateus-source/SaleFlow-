@@ -99,11 +99,11 @@ export default function Vender() {
                   <button
                     onClick={() => add(p)}
                     className={`relative flex h-full w-full flex-col items-start rounded-box border bg-card p-3 text-left transition-colors active:bg-paper ${
-                      inCart ? "border-ink" : "border-line hover:border-ink/50"
+                      inCart ? "border-green ring-1 ring-green" : "border-line hover:border-ink/50"
                     }`}
                   >
                     {inCart > 0 && (
-                      <span className="num absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-xs font-semibold text-paper">
+                      <span className="num absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-green px-1.5 text-xs font-semibold text-lime">
                         {inCart}
                       </span>
                     )}
@@ -122,7 +122,7 @@ export default function Vender() {
 
       {/* Computador: carrinho ao lado */}
       <aside className="hidden xl:block">
-        <div className="sticky top-8 rounded-box border border-ink bg-card p-4">
+        <div className="sticky top-8 rounded-box border-2 border-green bg-card p-4">
           <Checkout
             cart={cart}
             customers={customers}

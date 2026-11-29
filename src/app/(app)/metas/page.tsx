@@ -116,7 +116,7 @@ function GoalForm({
   }
 
   return (
-    <section className="max-w-lg rounded-box border border-ink bg-card p-5">
+    <section className="max-w-lg rounded-box border-2 border-green bg-card p-5">
       <h2 className="text-lg font-bold">Quanto você quer vender em {monthName(month, false).toLowerCase()}?</h2>
       <p className="mt-1 text-sm text-muted">
         {lastMonthSold > 0
@@ -184,7 +184,7 @@ function GoalBoard({ month, goal, p, onEdit }: { month: string; goal: number; p:
 
   return (
     <div className="space-y-6">
-      <section className="rounded-box border border-ink bg-card p-5">
+      <section className="rounded-box border-2 border-green bg-card p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">
             Meta de {monthName(month, false).toLowerCase()}
