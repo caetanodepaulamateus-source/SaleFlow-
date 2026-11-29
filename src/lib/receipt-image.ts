@@ -1,4 +1,4 @@
-import { cardImage, header, MUTED, stamp } from "./card-image";
+import { cardImage, header, MUTED, rubberStamp, stamp } from "./card-image";
 import { money } from "./format";
 import { PAYMENT_LABEL, type Sale } from "./types";
 
@@ -53,7 +53,11 @@ export function receiptImage(sale: Sale, businessName: string, customerName?: st
     p.text("Pagamento", p.L, "left", MUTED);
     p.font(600, 13);
     p.text(PAYMENT_LABEL[sale.payment], p.R, "right");
-    p.gap(40);
+    p.gap(22);
+    if (sale.status !== "cancelada") {
+      rubberStamp(p, "PAGO", p.W / 2);
+      p.gap(92);
+    } else p.gap(18);
     p.font(500, 15);
     p.text(first ? `Obrigado pela preferência, ${first}!` : "Obrigado pela preferência!", p.W / 2, "center");
     p.gap(32);

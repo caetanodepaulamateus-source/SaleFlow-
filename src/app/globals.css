@@ -1,22 +1,27 @@
 @import "tailwindcss";
 
 /*
- * Identidade do SaleFlow: papel de caderno de caixa, tinta escura e um
- * vermelho-tijolo para a ação principal. Números sempre em fonte mono.
+ * Identidade do SaleFlow (Carimbo): verde-garrafa, limão e papel.
+ * O vermelho (brick) fica só para alertas: erro, estoque zerado, cancelada.
+ * Números sempre em fonte mono.
  */
 @theme {
-  --color-paper: #f3f0e8;
-  --color-card: #fbfaf6;
-  --color-line: #dcd6c8;
-  --color-ink: #1b1a17;
-  --color-muted: #6e695f;
-  --color-brick: #c2410c;
-  --color-brick-dark: #9a3412;
+  --color-paper: #f7f3ea;
+  --color-card: #fdfbf6;
+  --color-line: #ddd6c6;
+  --color-ink: #2a2a26;
+  --color-muted: #6b675d;
+  --color-brick: #b4321f;
+  --color-brick-dark: #8e2516;
+  --color-green: #17402f;
+  --color-green-dark: #0f2e21;
+  --color-lime: #d2ec5c;
+  --color-lime-dark: #c3dd45;
   --color-leaf: #2f6b3a;
   --color-amber: #a16207;
 
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 
   --radius-box: 6px;
 }
@@ -29,6 +34,10 @@ html {
 
 body {
   font-family: var(--font-sans);
+}
+
+.stamp {
+  font-family: var(--font-courier), ui-monospace, monospace;
 }
 
 .num {

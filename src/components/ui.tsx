@@ -9,7 +9,7 @@ type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Button({ variant = "dark", className = "", ...rest }: BtnProps) {
   const styles = {
-    primary: "bg-brick text-white hover:bg-brick-dark",
+    primary: "bg-green text-lime hover:bg-green-dark",
     dark: "bg-ink text-paper hover:bg-black",
     ghost: "border border-line bg-card hover:border-ink",
     danger: "border border-brick/40 text-brick hover:bg-brick hover:text-white",

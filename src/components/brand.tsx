@@ -1,0 +1,41 @@
+import { useId } from "react";
+
+/** Traço do "S" com a seta: o mesmo desenho do carimbo e do ícone. */
+export const S_PATH = "M4.6 25.6c3.6 1 9.6 1.5 13.5-.4 4.4-2.1 3.6-8.4-1.4-9.1-5.3-.7-7.2-6.3-3.3-9 3-2 7.9-1.6 12-.8";
+export const ARROW_PATH = "M21.7 2.6l4.1 3.6-3.6 4.4";
+
+/** A marca: círculo de carimbo com o S, com uma textura leve de tinta. */
+export function Mark({ className = "h-8 w-8", color = "#17402f" }: { className?: string; color?: string }) {
+  const id = useId().replace(/:/g, "");
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden>
+      <defs>
+        <filter id={id} x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="2" seed="7" result="n" />
+          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.5 1.75" result="h" />
+          <feComposite in="SourceGraphic" in2="h" operator="in" />
+        </filter>
+      </defs>
+      <g filter={`url(#${id})`}>
+        <circle cx="16" cy="16" r="13.6" fill="none" stroke={color} strokeWidth="1.9" />
+        <g transform="translate(7.2 7.2) scale(.55)" stroke={color} fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path d={S_PATH} strokeWidth="4.2" />
+          <path d={ARROW_PATH} strokeWidth="4" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+/** Marca + nome, como no cabeçalho. */
+export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
+  const lg = size === "lg";
+  return (
+    <span className="inline-flex items-center gap-2 text-green">
+      <Mark className={lg ? "h-12 w-12" : "h-8 w-8"} />
+      <span className={`stamp font-bold uppercase ${lg ? "text-[30px] tracking-[0.12em]" : "text-[19px] tracking-[0.1em]"}`}>
+        SaleFlow
+      </span>
+    </span>
+  );
+}

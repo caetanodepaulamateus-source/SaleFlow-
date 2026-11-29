@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Logo } from "@/components/brand";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/components/auth";
@@ -60,9 +61,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 href={href}
                 className={`flex h-10 items-center gap-3 rounded-box px-3 text-[15px] font-medium ${
                   isSell
-                    ? "my-2 bg-brick font-semibold text-white hover:bg-brick-dark"
+                    ? "my-2 bg-green font-semibold text-lime hover:bg-green-dark"
                     : active
-                      ? "bg-ink text-paper"
+                      ? "bg-green/10 font-semibold text-green"
                       : "text-ink/80 hover:bg-paper"
                 }`}
               >
@@ -97,7 +98,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Tab href="/vendas" label="Vendas" icon={IconReceipt} active={isActive(path, "/vendas")} />
         <Link
           href="/vender"
-          className="-mt-5 mx-auto flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-paper bg-brick text-white"
+          className="-mt-5 mx-auto flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-paper bg-green text-lime"
           aria-label="Nova venda"
         >
           <IconPlus className="h-7 w-7" />
@@ -140,13 +141,8 @@ function Tab({
 
 function Wordmark() {
   return (
-    <Link href="/" className="flex items-center gap-2 px-1">
-      <span className="grid h-7 w-7 place-items-center bg-ink">
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="#c2410c" strokeWidth="3.2">
-          <path d="M3 17l6-6 4 3 8-8" strokeLinecap="square" />
-        </svg>
-      </span>
-      <span className="text-[19px] font-extrabold tracking-tight">SaleFlow</span>
+    <Link href="/" className="flex items-center px-1">
+      <Logo />
     </Link>
   );
 }

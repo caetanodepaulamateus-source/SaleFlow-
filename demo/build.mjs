@@ -48,8 +48,8 @@ const html = `<!DOCTYPE html>
 <title>SaleFlow</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<style>:root{color-scheme:light;--font-archivo:"Archivo";--font-plex-mono:"IBM Plex Mono"}</style>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light;--font-instrument:"Instrument Sans";--font-jetbrains:"JetBrains Mono";--font-courier:"Courier Prime"}</style>
 <style>${css}</style>
 </head>
 <body class="min-h-dvh antialiased">

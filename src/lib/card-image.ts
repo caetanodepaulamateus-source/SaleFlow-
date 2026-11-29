@@ -1,14 +1,19 @@
 /**
  * Base para as imagens que o app manda pelo WhatsApp (comprovante,
  * relatório, fechamento de caixa): um cartão branco com faixa
- * vermelha em cima, sobre fundo de papel, com borda serrilhada embaixo.
+ * verde em cima, sobre fundo de papel, com borda serrilhada embaixo e
+ * a marca do SaleFlow no rodapé.
  */
 
-export const INK = "#1b1a17";
-export const MUTED = "#6e695f";
-export const BRICK = "#c2410c";
+import { ARROW_PATH, S_PATH } from "@/components/brand";
+
+export const INK = "#2a2a26";
+export const MUTED = "#6b675d";
+export const BRICK = "#b4321f";
+export const GREEN = "#17402f";
+export const LIME = "#d2ec5c";
 export const LEAF = "#2f6b3a";
-export const LINE = "#dcd6c8";
+export const LINE = "#ddd6c6";
 
 export type Pen = {
   /** Linha de base atual; avance com `gap`. */
@@ -34,8 +39,8 @@ export type Pen = {
 
 export async function cardImage(draw: (p: Pen) => void, width = 400): Promise<Blob> {
   const css = getComputedStyle(document.documentElement);
-  const sans = (css.getPropertyValue("--font-archivo").trim() || "Archivo") + ", system-ui, sans-serif";
-  const mono = (css.getPropertyValue("--font-plex-mono").trim() || "IBM Plex Mono") + ", ui-monospace, monospace";
+  const sans = (css.getPropertyValue("--font-instrument").trim() || "Instrument Sans") + ", system-ui, sans-serif";
+  const mono = (css.getPropertyValue("--font-courier").trim() || "Courier Prime") + ", ui-monospace, monospace";
   await document.fonts?.ready;
 
   const S = 2;
@@ -65,7 +70,7 @@ export async function cardImage(draw: (p: Pen) => void, width = 400): Promise<Bl
       dashed: () => {
         p.y += 18;
         if (drawing) {
-          ctx.strokeStyle = "rgba(27,26,23,.3)";
+          ctx.strokeStyle = "rgba(42,42,38,.3)";
           ctx.setLineDash([5, 4]);
           ctx.lineWidth = 1;
           ctx.beginPath();
@@ -113,18 +118,19 @@ export async function cardImage(draw: (p: Pen) => void, width = 400): Promise<Bl
     return p;
   };
 
+  const FOOT = 34;
   const measure = pen(false);
   draw(measure);
-  const bottom = measure.y;
+  const bottom = measure.y + FOOT;
   const H = bottom + PAD + 6;
   canvas.width = W * S;
   canvas.height = H * S;
   ctx.scale(S, S);
 
-  ctx.fillStyle = "#f3f0e8";
+  ctx.fillStyle = "#f7f3ea";
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = "#ffffff";
-  ctx.shadowColor = "rgba(27,26,23,.18)";
+  ctx.shadowColor = "rgba(23,64,47,.18)";
   ctx.shadowBlur = 14;
   ctx.shadowOffsetY = 4;
   ctx.beginPath();
@@ -140,19 +146,95 @@ export async function cardImage(draw: (p: Pen) => void, width = 400): Promise<Bl
   ctx.closePath();
   ctx.fill();
   ctx.shadowColor = "transparent";
-  ctx.fillStyle = BRICK;
-  ctx.fillRect(PAD, PAD, W - PAD * 2, 5);
+  ctx.fillStyle = GREEN;
+  ctx.fillRect(PAD, PAD, W - PAD * 2, 6);
 
-  draw(pen(true));
+  const final = pen(true);
+  draw(final);
+
+  // Rodapé com a marca.
+  ctx.save();
+  ctx.font = `700 11px ${mono}`;
+  ctx.letterSpacing = "2px";
+  const label = "SALEFLOW";
+  const lw = ctx.measureText(label).width;
+  const m = 16;
+  const x0 = (W - (m + 6 + lw)) / 2;
+  const y0 = final.y + 6;
+  drawMark(ctx, x0, y0, m, GREEN);
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = GREEN;
+  ctx.textAlign = "left";
+  ctx.fillText(label, x0 + m + 6, y0 + m / 2 + 4);
+  ctx.restore();
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Não foi possível gerar a imagem"))), "image/png"),
   );
 }
 
+/** Desenha a marca (círculo + S) num quadrado de lado `size`. */
+export function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 32, size / 32);
+  ctx.strokeStyle = color;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  ctx.arc(16, 16, 13.6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.translate(7.2, 7.2);
+  ctx.scale(0.55, 0.55);
+  ctx.lineWidth = 4.2;
+  ctx.stroke(new Path2D(S_PATH));
+  ctx.lineWidth = 4;
+  ctx.stroke(new Path2D(ARROW_PATH));
+  ctx.restore();
+}
+
+/**
+ * Carimbo inclinado ("PAGO", "CAIXA FECHADO"…) centralizado em `cx`.
+ * Ocupa `h` de altura a partir da linha atual; avance o Pen depois.
+ */
+export function rubberStamp(p: Pen, word: string, cx: number, h = 58) {
+  if (!p.drawing) return;
+  const { ctx } = p;
+  ctx.save();
+  ctx.font = `700 ${word.length > 6 ? 19 : 26}px ${getComputedStyle(document.documentElement).getPropertyValue("--font-courier").trim() || "Courier Prime"}, monospace`;
+  ctx.letterSpacing = word.length > 6 ? "3px" : "5px";
+  const tw = ctx.measureText(word).width;
+  const bw = tw + 34;
+  const bh = h - 12;
+  ctx.translate(cx, p.y + h / 2);
+  ctx.rotate(-0.12);
+  ctx.globalAlpha = 0.82;
+  ctx.strokeStyle = GREEN;
+  ctx.fillStyle = GREEN;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(-bw / 2 + 5, -bh / 2 + 5, bw - 10, bh - 10);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(word, 2.5, 1);
+  // Falhas de tinta: pontinhos brancos para parecer carimbo de verdade.
+  ctx.fillStyle = "#ffffff";
+  let seed = word.length * 97;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 90; i++) {
+    ctx.globalAlpha = 0.25 + rnd() * 0.5;
+    ctx.beginPath();
+    ctx.arc((rnd() - 0.5) * bw, (rnd() - 0.5) * bh, 0.6 + rnd() * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** Cabeçalho padrão: nome da loja, subtítulo em caixa alta e uma linha de data. */
 export function header(p: Pen, business: string, subtitle: string, when: string) {
-  p.font(800, 22);
+  p.font(700, 22);
   for (const line of p.wrap(business || subtitle, p.inner)) {
     p.text(line, p.W / 2, "center");
     p.gap(26);

@@ -28,7 +28,7 @@ export function PeriodPicker({ value, onChange }: { value: Period; onChange: (p:
         <button
           key={p}
           onClick={() => onChange(p)}
-          className={`h-9 rounded-[4px] px-3 text-sm font-semibold ${value === p ? "bg-ink text-paper" : "text-muted"}`}
+          className={`h-9 rounded-[4px] px-3 text-sm font-semibold ${value === p ? "bg-green text-lime" : "text-muted"}`}
         >
           {PERIOD_LABEL[p]}
         </button>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512">
+<defs><filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
+  <feTurbulence type="fractalNoise" baseFrequency="2.6" numOctaves="2" seed="7" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.4 1.75" result="holes"/>
+  <feComposite in="SourceGraphic" in2="holes" operator="in"/>
+</filter></defs>
+<rect width="32" height="32" fill="#17402F"/>
+<g transform="translate(5 5) scale(.6875)" filter="url(#ink)"><circle cx="16" cy="16" r="13.6" fill="none" stroke="#D2EC5C" stroke-width="2.1"/>
+  <g transform="translate(7.2 7.2) scale(.55)" stroke="#D2EC5C" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.6 25.6c3.6 1 9.6 1.5 13.5-.4 4.4-2.1 3.6-8.4-1.4-9.1-5.3-.7-7.2-6.3-3.3-9 3-2 7.9-1.6 12-.8" stroke-width="4.2"/><path d="M21.7 2.6l4.1 3.6-3.6 4.4" stroke-width="4"/>
+  </g></g>
+</svg>

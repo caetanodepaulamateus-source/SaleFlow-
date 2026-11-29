@@ -138,7 +138,7 @@ export default function Vender() {
       {cart.length > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-ink bg-card p-3 md:bottom-0 md:left-56 xl:hidden">
           <button
-            className="flex h-12 w-full items-center justify-between rounded-box bg-brick px-4 font-semibold text-white"
+            className="flex h-12 w-full items-center justify-between rounded-box bg-green px-4 font-semibold text-lime"
             onClick={() => setSheet(true)}
           >
             <span>
@@ -237,7 +237,7 @@ function Checkout({
               type="button"
               onClick={() => setPayment(p)}
               className={`h-10 rounded-box border text-sm font-semibold ${
-                payment === p ? "border-ink bg-ink text-paper" : "border-line bg-card"
+                payment === p ? "border-green bg-green text-lime" : "border-line bg-card"
               }`}
             >
               {PAYMENT_LABEL[p]}

@@ -204,7 +204,7 @@ function GoalBoard({ month, goal, p, onEdit }: { month: string; goal: number; p:
         </div>
 
         <div className="relative mt-4 h-4 bg-line">
-          <div className={`h-full ${hit ? "bg-leaf" : "bg-brick"}`} style={{ width: `${fill}%` }} />
+          <div className={`h-full ${hit ? "bg-leaf" : "bg-green"}`} style={{ width: `${fill}%` }} />
           {marker !== null && !hit && (
             <div className="absolute -top-1.5 h-7 w-0.5 bg-ink" style={{ left: `${marker}%` }} title="Onde você deveria estar hoje" />
           )}
@@ -247,15 +247,15 @@ function PaceChart({ goal, p }: { goal: number; p: GoalProgress }) {
     <section>
       <h2 className="mb-1 font-bold">Acumulado do mês</h2>
       <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted">
-        <span className="flex items-center gap-1.5"><span className="inline-block h-0.5 w-5 bg-brick" /> vendido</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-0.5 w-5 bg-green" /> vendido</span>
         <span className="flex items-center gap-1.5"><span className="inline-block w-5 border-t-2 border-dashed border-ink/50" /> ritmo da meta</span>
       </div>
       <div className="relative h-56 border-b border-l border-ink">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
-          <line x1="0" y1={goalY} x2="100" y2={goalY} stroke="#1b1a17" strokeOpacity=".15" vectorEffect="non-scaling-stroke" />
-          <line x1="0" y1="100" x2="100" y2={goalY} stroke="#1b1a17" strokeOpacity=".5" strokeDasharray="5 4" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-          {area && <path d={area} fill="#c2410c" fillOpacity=".1" />}
-          {line && <path d={line} fill="none" stroke="#c2410c" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
+          <line x1="0" y1={goalY} x2="100" y2={goalY} stroke="#2a2a26" strokeOpacity=".15" vectorEffect="non-scaling-stroke" />
+          <line x1="0" y1="100" x2="100" y2={goalY} stroke="#2a2a26" strokeOpacity=".5" strokeDasharray="5 4" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+          {area && <path d={area} fill="#17402f" fillOpacity=".1" />}
+          {line && <path d={line} fill="none" stroke="#17402f" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
         </svg>
         <div className="num absolute right-1 -translate-y-full pb-0.5 text-xs text-muted" style={{ top: `${goalY}%` }}>
           meta {money(goal)}
@@ -303,7 +303,7 @@ function History({
                 {r.goal > 0 ? (
                   <div className="mt-1.5 flex items-center gap-3">
                     <div className="h-1.5 flex-1 bg-line">
-                      <div className={`h-full ${pct >= 100 ? "bg-leaf" : "bg-ink"}`} style={{ width: `${Math.min(pct, 100)}%` }} />
+                      <div className={`h-full ${pct >= 100 ? "bg-leaf" : "bg-green"}`} style={{ width: `${Math.min(pct, 100)}%` }} />
                     </div>
                     <span className={`num w-12 text-right text-xs font-semibold ${pct >= 100 ? "text-leaf" : "text-muted"}`}>
                       {pct.toFixed(0)}%

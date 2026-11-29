@@ -91,7 +91,7 @@ export default function Inicio() {
 
       <Link
         href="/vender"
-        className="mb-8 flex h-14 items-center justify-center rounded-box bg-brick text-lg font-bold text-white hover:bg-brick-dark md:hidden"
+        className="mb-8 flex h-14 items-center justify-center rounded-box bg-green text-lg font-bold text-lime hover:bg-green-dark md:hidden"
       >
         Registrar venda
       </Link>
@@ -176,7 +176,7 @@ function GoalCard({ goal, sales }: { goal: number; sales: Sale[] }) {
         <span className={`num text-xl font-semibold ${hit ? "text-leaf" : ""}`}>{p.pct.toFixed(0)}%</span>
       </div>
       <div className="relative mt-2 h-2.5 bg-line">
-        <div className={`h-full ${hit ? "bg-leaf" : "bg-brick"}`} style={{ width: `${Math.min(p.pct, 100)}%` }} />
+        <div className={`h-full ${hit ? "bg-leaf" : "bg-green"}`} style={{ width: `${Math.min(p.pct, 100)}%` }} />
         {!hit && <div className="absolute -top-1 h-[18px] w-0.5 bg-ink" style={{ left: `${(p.elapsed / p.daysInMonth) * 100}%` }} />}
       </div>
       <div className="mt-2 text-sm text-muted">

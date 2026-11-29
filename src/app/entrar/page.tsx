@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { Logo } from "@/components/brand";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth";
 import { Button, ErrorNote, Field, Input } from "@/components/ui";
@@ -48,8 +49,8 @@ export default function EntrarPage() {
   return (
     <div className="grid min-h-dvh place-items-center px-5">
       <div className="w-full max-w-sm">
-        <div className="mb-8 border-b-2 border-ink pb-4">
-          <div className="text-3xl font-extrabold tracking-tight">SaleFlow</div>
+        <div className="mb-8 border-b-2 border-green pb-4">
+          <Logo size="lg" />
           <p className="mt-1 text-muted">Controle de vendas do seu negócio.</p>
         </div>
 

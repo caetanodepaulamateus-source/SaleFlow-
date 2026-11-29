@@ -1,11 +1,11 @@
-import { BRICK, cardImage, header, INK, LINE, MUTED, stamp } from "./card-image";
+import { cardImage, GREEN, header, INK, LINE, MUTED, rubberStamp, stamp } from "./card-image";
 import { dayLabel, money } from "./format";
 import { fileStamp } from "./receipt-image";
 import { byDay, byPayment, summarize, topProducts } from "./stats";
 import { PAYMENT_LABEL, type Payment, type Sale } from "./types";
 
 /** Resumo do período em PNG, para mandar pelo WhatsApp. */
-export function reportImage(o: { business: string; periodName: string; from: Date; days: number; sales: Sale[]; title?: string }) {
+export function reportImage(o: { business: string; periodName: string; from: Date; days: number; sales: Sale[]; title?: string; stampWord?: string }) {
   const s = summarize(o.sales);
   const daily = byDay(o.sales, o.from, o.days);
   const pay = byPayment(o.sales);
@@ -49,9 +49,11 @@ export function reportImage(o: { business: string; periodName: string; from: Dat
       if (p.drawing) {
         daily.forEach((d, i) => {
           const bh = (d.total / max) * h;
-          p.ctx.fillStyle = i === daily.length - 1 ? BRICK : INK;
+          p.ctx.fillStyle = GREEN;
+          p.ctx.globalAlpha = i === daily.length - 1 ? 1 : 0.55;
           p.ctx.fillRect(p.L + i * (bw + gapW), p.y + h - bh, bw, Math.max(bh, d.total ? 1.5 : 0));
         });
+        p.ctx.globalAlpha = 1;
         p.ctx.fillStyle = INK;
         p.ctx.fillRect(p.L, p.y + h, p.inner, 1);
       }
@@ -72,7 +74,7 @@ export function reportImage(o: { business: string; periodName: string; from: Dat
       p.font(500, 13, true);
       p.text(`${money(pay[k])}  ${Math.round(pct * 100)}%`, p.R, "right");
       p.gap(9);
-      p.bar(p.L, p.inner, pct);
+      p.bar(p.L, p.inner, pct, GREEN);
     });
     p.gap(6);
 
@@ -102,6 +104,11 @@ export function reportImage(o: { business: string; periodName: string; from: Dat
       p.text(name, p.L + 26);
     });
 
+    if (o.stampWord) {
+      p.gap(22);
+      rubberStamp(p, o.stampWord, p.W / 2);
+      p.gap(80);
+    }
     p.gap(36);
     if (p.drawing) {
       p.ctx.fillStyle = LINE;

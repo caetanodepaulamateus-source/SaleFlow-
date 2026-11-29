@@ -148,6 +148,7 @@ export default function Caixa() {
               business: data.settings.businessName,
               periodName: "Dia",
               title: "Fechamento de caixa",
+              stampWord: "CAIXA FECHADO",
               from,
               days: 1,
               sales,

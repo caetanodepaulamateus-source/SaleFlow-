@@ -1,15 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import { Courier_Prime, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { AuthProvider } from "@/components/auth";
 import { RegisterSW } from "@/components/register-sw";
 import "./globals.css";
 
-const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"] });
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-});
+const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"] });
+const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], weight: ["400", "500", "600"] });
+const courier = Courier_Prime({ variable: "--font-courier", subsets: ["latin"], weight: ["400", "700"] });
 
 export const metadata: Metadata = {
   title: "SaleFlow",
@@ -19,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f3f0e8",
+  themeColor: "#f7f3ea",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -27,7 +24,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${archivo.variable} ${plexMono.variable} antialiased`}>
+    <html lang="pt-BR" className={`${instrument.variable} ${jetbrains.variable} ${courier.variable} antialiased`}>
       <body className="min-h-dvh">
         <AuthProvider>{children}</AuthProvider>
         <RegisterSW />

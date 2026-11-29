@@ -84,7 +84,7 @@ function Report({ sales, from, days }: { sales: Sale[]; from: Date; days: number
             {daily.map((d) => (
               <div key={d.day.toISOString()} className="group relative flex h-full flex-1 flex-col justify-end">
                 <div
-                  className="w-full bg-ink group-hover:bg-brick"
+                  className="w-full bg-green group-hover:bg-green-dark"
                   style={{ height: `${(d.total / max) * 100}%`, minHeight: d.total ? 2 : 0 }}
                 />
                 <div className="num pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-box bg-ink px-2 py-1 text-xs text-paper group-hover:block">
@@ -144,7 +144,7 @@ function Report({ sales, from, days }: { sales: Sale[]; from: Date; days: number
                     </span>
                   </div>
                   <div className="h-2 bg-line">
-                    <div className="h-full bg-ink" style={{ width: `${pct}%` }} />
+                    <div className="h-full bg-green" style={{ width: `${pct}%` }} />
                   </div>
                 </li>
               );
