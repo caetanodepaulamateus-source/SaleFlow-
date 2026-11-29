@@ -8,12 +8,14 @@ import { useLoad } from "@/components/use-load";
 import { dateTime, money } from "@/lib/format";
 import { summarize } from "@/lib/stats";
 import { store } from "@/lib/store";
-import { PAYMENT_LABEL } from "@/lib/types";
+import { PAYMENT_LABEL, type Sale } from "@/lib/types";
+import { ReceiptSheet } from "@/components/receipt";
 
 export default function Vendas() {
   const [period, setPeriod] = useState<Period>("hoje");
   const [open, setOpen] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<Sale | null>(null);
   const { data, error, reload } = useLoad(() => {
     const { from, to } = periodRange(period);
     return store.listSales(from, to);
@@ -109,10 +111,12 @@ export default function Vendas() {
                     </div>
                     {!cancelled && (
                       <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <Button variant="ghost" className="h-9 text-sm" onClick={() => setReceipt(sale)}>
+                          Enviar comprovante
+                        </Button>
                         <ConfirmButton className="h-9 text-sm" confirmLabel="Confirmar cancelamento" onConfirm={() => cancel(sale.id)}>
                           Cancelar venda
                         </ConfirmButton>
-                        <span className="text-xs text-muted">Os itens voltam para o estoque.</span>
                       </div>
                     )}
                   </div>
@@ -122,6 +126,7 @@ export default function Vendas() {
           })}
         </ul>
       )}
+      {receipt && <ReceiptSheet sale={receipt} onClose={() => setReceipt(null)} />}
     </div>
   );
 }

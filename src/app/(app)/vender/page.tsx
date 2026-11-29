@@ -5,9 +5,10 @@ import { useMemo, useState } from "react";
 import { IconMinus, IconPlus, IconSearch, IconX } from "@/components/icons";
 import { Button, Empty, ErrorNote, Field, Input, inputClass, PageHeader, Sheet } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
-import { money, parseMoney } from "@/lib/format";
+import { money, parseMoney, startOfDay } from "@/lib/format";
 import { store } from "@/lib/store";
-import { PAYMENT_LABEL, type Customer, type Payment, type Product } from "@/lib/types";
+import { PAYMENT_LABEL, type Customer, type Payment, type Product, type Sale } from "@/lib/types";
+import { ReceiptSheet } from "@/components/receipt";
 
 type Line = { product: Product; quantity: number };
 
@@ -20,6 +21,7 @@ export default function Vender() {
   const [cart, setCart] = useState<Line[]>([]);
   const [sheet, setSheet] = useState(false);
   const [done, setDone] = useState<number | null>(null);
+  const [receipt, setReceipt] = useState<Sale | null>(null);
 
   const products = useMemo(() => data?.[0] ?? [], [data]);
   const customers = data?.[1] ?? [];
@@ -44,11 +46,13 @@ export default function Vender() {
   const subtotal = cart.reduce((t, l) => t + l.quantity * l.product.price, 0);
   const count = cart.reduce((t, l) => t + l.quantity, 0);
 
-  function finished(total: number) {
+  async function finished(total: number, saleId: string) {
     setCart([]);
     setSheet(false);
     setDone(total);
     reload();
+    const today = await store.listSales(startOfDay());
+    setReceipt(today.find((s) => s.id === saleId) ?? null);
   }
 
   return (
@@ -58,7 +62,7 @@ export default function Vender() {
         <ErrorNote message={error} />
 
         {done !== null && (
-          <div className="mb-5 flex items-center justify-between rounded-box border border-leaf bg-leaf/10 px-4 py-3">
+          <div className="mb-5 flex items-center justify-between gap-3 rounded-box border border-leaf bg-leaf/10 px-4 py-3">
             <span>
               Venda de <b className="num">{money(done)}</b> registrada.
             </span>
@@ -142,6 +146,7 @@ export default function Vender() {
           </button>
         </div>
       )}
+      {receipt && <ReceiptSheet sale={receipt} title="Venda registrada" onClose={() => setReceipt(null)} />}
       {sheet && (
         <Sheet title="Fechar venda" onClose={() => setSheet(false)}>
           <Checkout cart={cart} customers={customers} subtotal={subtotal} setQty={setQty} onDone={finished} />
@@ -162,7 +167,7 @@ function Checkout({
   customers: Customer[];
   subtotal: number;
   setQty: (id: string, q: number) => void;
-  onDone: (total: number) => void;
+  onDone: (total: number, saleId: string) => void;
 }) {
   const [payment, setPayment] = useState<Payment>("pix");
   const [customerId, setCustomerId] = useState("");
@@ -177,7 +182,7 @@ function Checkout({
     setBusy(true);
     setError(null);
     try {
-      await store.createSale({
+      const saleId = await store.createSale({
         customerId: customerId || null,
         payment,
         discount,
@@ -185,7 +190,7 @@ function Checkout({
       });
       setDiscountText("");
       setCustomerId("");
-      onDone(total);
+      onDone(total, saleId);
     } catch (e) {
       setError((e as Error).message);
     } finally {
