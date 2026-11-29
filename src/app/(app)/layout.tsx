@@ -5,6 +5,7 @@ import { Logo } from "@/components/brand";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/components/auth";
+import { Paywall, useAccess } from "@/components/paywall";
 import {
   IconBox,
   IconCash,
@@ -36,14 +37,18 @@ const isActive = (path: string, href: string) => (href === "/" ? path === "/" : 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { ready, needsLogin } = useAuth();
+  const { ready, needsLogin, user } = useAuth();
+  const { access, check } = useAccess(ready && !!user);
 
   useEffect(() => {
     if (needsLogin) router.replace("/entrar");
   }, [needsLogin, router]);
 
-  if (!ready || needsLogin) {
+  if (!ready || needsLogin || (user && access === "checking")) {
     return <div className="grid min-h-dvh place-items-center text-muted">Carregando…</div>;
+  }
+  if (user && access === "blocked") {
+    return <Paywall email={user.email ?? ""} onRetry={check} />;
   }
 
   return (
