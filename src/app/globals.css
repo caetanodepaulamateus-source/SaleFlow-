@@ -26,8 +26,12 @@
   --radius-box: 6px;
 }
 
+/* Fundo "Carimbos": a marca espalhada bem clarinha sobre o papel. */
 html {
-  background: var(--color-paper);
+  background-color: var(--color-paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%2317402f' stroke-opacity='.09' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate%2818 18%29 rotate%28-14 16 16%29'%3E%3Ccircle cx='16' cy='16' r='13.6' stroke-width='1.6'/%3E%3Cg transform='translate%287.2 7.2%29 scale%28.55%29' stroke-width='3.6'%3E%3Cpath d='M4.6 25.6c3.6 1 9.6 1.5 13.5-.4 4.4-2.1 3.6-8.4-1.4-9.1-5.3-.7-7.2-6.3-3.3-9 3-2 7.9-1.6 12-.8'/%3E%3Cpath d='M21.7 2.6l4.1 3.6-3.6 4.4'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate%2888 86%29 rotate%2812 16 16%29'%3E%3Ccircle cx='16' cy='16' r='13.6' stroke-width='1.6'/%3E%3Cg transform='translate%287.2 7.2%29 scale%28.55%29' stroke-width='3.6'%3E%3Cpath d='M4.6 25.6c3.6 1 9.6 1.5 13.5-.4 4.4-2.1 3.6-8.4-1.4-9.1-5.3-.7-7.2-6.3-3.3-9 3-2 7.9-1.6 12-.8'/%3E%3Cpath d='M21.7 2.6l4.1 3.6-3.6 4.4'/%3E%3C/g%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 140px 140px;
+  background-attachment: fixed;
   color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
 }
