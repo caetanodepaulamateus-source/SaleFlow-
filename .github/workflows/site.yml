@@ -1,7 +1,6 @@
 # Publica no GitHub Pages:
 #   /       página de vendas
 #   /app/   app de verdade (com login no Supabase)
-#   /demo/  app de exemplo (dados só no navegador)
 # Endereço: https://caetanodepaulamateus-source.github.io/SaleFlow-/
 name: Publicar site
 
@@ -29,10 +28,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: App de exemplo
-        run: npm run demo
-        env:
-          OUT_DIR: _site/demo
       - name: App com login
         run: npm run demo
         env:
@@ -43,7 +38,7 @@ jobs:
       - name: Montar o site
         run: |
           cp -r landing/* _site/
-          rm -f _site/app/app.css _site/demo/app.css
+          rm -f _site/app/app.css
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
