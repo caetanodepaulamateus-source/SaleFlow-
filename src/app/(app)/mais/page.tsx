@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { IconCash, IconChart, IconGear, IconPeople, IconTarget } from "@/components/icons";
+import { IconCash, IconFiado, IconChart, IconGear, IconPeople, IconTarget } from "@/components/icons";
 import { PageHeader } from "@/components/ui";
 
 const LINKS = [
+  { href: "/fiado", label: "Fiado", desc: "Quem está devendo, quanto e até quando", icon: IconFiado },
   { href: "/clientes", label: "Clientes", desc: "Cadastro e histórico de compras", icon: IconPeople },
   { href: "/caixa", label: "Fechar caixa", desc: "Fechar o dia e gerar o relatório completo", icon: IconCash },
   { href: "/metas", label: "Metas", desc: "Meta de vendas do mês e quanto falta", icon: IconTarget },

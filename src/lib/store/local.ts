@@ -1,5 +1,5 @@
 import type { CashClosing, Customer, Goals, NewSale, Product, Sale, Settings, Store } from "../types";
-import { monthKey } from "../format";
+import { addDays, dayKey, monthKey } from "../format";
 
 /**
  * Modo de teste: guarda tudo no próprio navegador (localStorage).
@@ -33,6 +33,8 @@ function save(d: Data) {
 }
 
 const id = () => crypto.randomUUID();
+/** Vendas salvas antes do fiado existir não têm esses campos. */
+const withFiadoFields = (s: Sale): Sale => ({ ...s, dueDate: s.dueDate ?? null, paidAt: s.paidAt ?? null, paidWith: s.paidWith ?? null });
 const now = () => new Date().toISOString();
 const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name, "pt-BR");
 
@@ -77,6 +79,7 @@ export const localStore: Store = {
     const d = load();
     const names = new Map(d.customers.map((c) => [c.id, c.name]));
     return d.sales
+      .map(withFiadoFields)
       .filter((s) => {
         const t = new Date(s.createdAt).getTime();
         return (!from || t >= from.getTime()) && (!to || t < to.getTime());
@@ -112,6 +115,9 @@ export const localStore: Store = {
       status: "concluida",
       createdAt: now(),
       items,
+      dueDate: input.payment === "fiado" ? input.dueDate ?? null : null,
+      paidAt: null,
+      paidWith: null,
     };
     d.sales.push(sale);
     save(d);
@@ -127,6 +133,18 @@ export const localStore: Store = {
       const p = d.products.find((x) => x.id === i.productId);
       if (p) p.stock += i.quantity;
     }
+    save(d);
+  },
+
+  async listFiado() {
+    return (await localStore.listSales()).filter((s) => s.payment === "fiado");
+  },
+  async setFiadoPaid(sid, method) {
+    const d = load();
+    const s = d.sales.find((x) => x.id === sid);
+    if (!s || s.payment !== "fiado") return;
+    s.paidAt = method ? now() : null;
+    s.paidWith = method;
     save(d);
   },
 
@@ -208,9 +226,26 @@ export function loadSampleData() {
         status: "concluida",
         createdAt: t.toISOString(),
         items,
+        dueDate: null,
+        paidAt: null,
+        paidWith: null,
       });
     }
   }
+  // Alguns fiados de exemplo: um vencido, um em dia e um já pago.
+  const fiado = (n: number, customer: Customer, due: number, paid: boolean) => {
+    const s = sales[n];
+    s.payment = "fiado";
+    s.customerId = customer.id;
+    s.dueDate = dayKey(addDays(new Date(), due));
+    if (paid) {
+      s.paidAt = new Date().toISOString();
+      s.paidWith = "pix";
+    }
+  };
+  fiado(4, customers[0], -3, false);
+  fiado(9, customers[1], 12, false);
+  fiado(20, customers[0], -10, true);
   const now = new Date();
   const month = (n: number) => monthKey(new Date(now.getFullYear(), now.getMonth() - n, 1));
   const goals = { [month(0)]: 4500, [month(1)]: 4000, [month(2)]: 3500 };

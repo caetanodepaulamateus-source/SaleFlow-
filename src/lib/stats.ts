@@ -1,5 +1,5 @@
 import { addDays, startOfDay } from "./format";
-import type { Payment, Sale } from "./types";
+import { emptyTotals, type Sale } from "./types";
 
 export function summarize(sales: Sale[]) {
   const done = sales.filter((s) => s.status === "concluida");
@@ -46,7 +46,7 @@ export function topProducts(sales: Sale[], limit = 8) {
 }
 
 export function byPayment(sales: Sale[]) {
-  const out: Record<Payment, number> = { dinheiro: 0, pix: 0, debito: 0, credito: 0 };
+  const out = emptyTotals();
   for (const s of sales) if (s.status === "concluida") out[s.payment] += s.total;
   return out;
 }

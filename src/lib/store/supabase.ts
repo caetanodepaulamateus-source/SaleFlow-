@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Customer, Payment, Product, Sale, Store } from "../types";
+import type { Customer, PaidMethod, Payment, Product, Sale, Store } from "../types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -45,7 +45,13 @@ const toSale = (r: any): Sale => ({
     unitPrice: Number(i.unit_price),
     unitCost: Number(i.unit_cost),
   })),
+  dueDate: r.due_date ?? null,
+  paidAt: r.paid_at ?? null,
+  paidWith: (r.paid_with as PaidMethod) ?? null,
 });
+
+const FIADO_HELP =
+  "O fiado ainda não foi ligado no banco de dados. No Supabase, rode o arquivo supabase/fiado.sql no SQL Editor.";
 
 export function supabaseStore(db: SupabaseClient): Store {
   return {
@@ -87,21 +93,44 @@ export function supabaseStore(db: SupabaseClient): Store {
       return rows(await q).map(toSale);
     },
     async createSale(s) {
-      return check(
-        await db.rpc("create_sale", {
-          p_customer_id: s.customerId,
-          p_payment: s.payment,
-          p_discount: s.discount,
-          p_items: s.items.map((i) => ({
-            product_id: i.productId,
-            quantity: i.quantity,
-            unit_price: i.unitPrice,
-          })),
-        }),
-      ) as string;
+      const res = await db.rpc("create_sale", {
+        p_customer_id: s.customerId,
+        p_payment: s.payment,
+        p_discount: s.discount,
+        p_items: s.items.map((i) => ({
+          product_id: i.productId,
+          quantity: i.quantity,
+          unit_price: i.unitPrice,
+        })),
+      });
+      if (res.error && /sales_payment_check/.test(res.error.message)) throw new Error(FIADO_HELP);
+      const id = check(res) as string;
+      if (s.payment === "fiado" && s.dueDate) {
+        check(await db.from("sales").update({ due_date: s.dueDate }).eq("id", id));
+      }
+      return id;
     },
     async cancelSale(id) {
       check(await db.rpc("cancel_sale", { p_sale_id: id }));
+    },
+
+    async listFiado() {
+      return rows(
+        await db
+          .from("sales")
+          .select("*, customers(name), sale_items(*)")
+          .eq("payment", "fiado")
+          .order("created_at", { ascending: false }),
+      ).map(toSale);
+    },
+    async setFiadoPaid(id, method) {
+      const res = await db
+        .from("sales")
+        .update({ paid_at: method ? new Date().toISOString() : null, paid_with: method })
+        .eq("id", id)
+        .eq("payment", "fiado");
+      if (res.error && /paid_(at|with)/.test(res.error.message)) throw new Error(FIADO_HELP);
+      check(res);
     },
 
     async listClosings() {

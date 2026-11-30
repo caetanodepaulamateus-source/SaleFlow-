@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { IconMinus, IconPlus, IconSearch, IconX } from "@/components/icons";
 import { Button, Empty, ErrorNote, Field, Input, inputClass, PageHeader, Sheet } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
-import { money, parseMoney, startOfDay } from "@/lib/format";
+import { addDays, dayKey, money, parseMoney, startOfDay } from "@/lib/format";
 import { store } from "@/lib/store";
 import { PAYMENT_LABEL, type Customer, type Payment, type Product, type Sale } from "@/lib/types";
 import { ReceiptSheet } from "@/components/receipt";
@@ -176,6 +176,7 @@ function Checkout({
   const [payment, setPayment] = useState<Payment>("pix");
   const [customerId, setCustomerId] = useState("");
   const [discountText, setDiscountText] = useState("");
+  const [dueDate, setDueDate] = useState(() => dayKey(addDays(new Date(), 30)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -183,6 +184,10 @@ function Checkout({
   const total = subtotal - discount;
 
   async function submit() {
+    if (payment === "fiado" && !customerId) {
+      setError("No fiado, escolha quem está levando. Assim você sabe quem deve.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -191,6 +196,7 @@ function Checkout({
         payment,
         discount,
         items: cart.map((l) => ({ productId: l.product.id, quantity: l.quantity, unitPrice: l.product.price })),
+        dueDate: payment === "fiado" ? dueDate || null : null,
       });
       setDiscountText("");
       setCustomerId("");
@@ -230,7 +236,7 @@ function Checkout({
       </ul>
 
       <Field label="Pagamento">
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
           {(Object.keys(PAYMENT_LABEL) as Payment[]).map((p) => (
             <button
               key={p}
@@ -245,6 +251,13 @@ function Checkout({
           ))}
         </div>
       </Field>
+
+      {payment === "fiado" && (
+        <Field label="Vai pagar até">
+          <Input type="date" value={dueDate} min={dayKey()} onChange={(e) => setDueDate(e.target.value)} />
+          <span className="mt-1 block text-xs text-muted">A venda fica em Fiado até você marcar que recebeu.</span>
+        </Field>
+      )}
 
       <CustomerPicker
         customers={customers}
@@ -271,7 +284,7 @@ function Checkout({
       </div>
 
       <Button variant="primary" className="h-12 w-full text-base" disabled={busy} onClick={submit}>
-        {busy ? "Registrando…" : "Concluir venda"}
+        {busy ? "Registrando…" : payment === "fiado" ? "Anotar no fiado" : "Concluir venda"}
       </Button>
     </div>
   );

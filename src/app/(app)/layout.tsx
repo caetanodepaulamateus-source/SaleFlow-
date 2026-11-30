@@ -10,6 +10,7 @@ import { NewPassword } from "@/components/auth-ui";
 import {
   IconBox,
   IconCash,
+  IconFiado,
   IconChart,
   IconGear,
   IconHome,
@@ -27,6 +28,7 @@ const NAV = [
   { href: "/vendas", label: "Vendas", icon: IconReceipt },
   { href: "/produtos", label: "Produtos", icon: IconBox },
   { href: "/clientes", label: "Clientes", icon: IconPeople },
+  { href: "/fiado", label: "Fiado", icon: IconFiado },
   { href: "/caixa", label: "Caixa", icon: IconCash },
   { href: "/metas", label: "Metas", icon: IconTarget },
   { href: "/relatorios", label: "Relatórios", icon: IconChart },
@@ -115,7 +117,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           href="/mais"
           label="Mais"
           icon={IconMenu}
-          active={["/mais", "/clientes", "/caixa", "/metas", "/relatorios", "/ajustes"].some((h) => path.startsWith(h))}
+          active={["/mais", "/fiado", "/clientes", "/caixa", "/metas", "/relatorios", "/ajustes"].some((h) => path.startsWith(h))}
         />
       </nav>
     </div>
