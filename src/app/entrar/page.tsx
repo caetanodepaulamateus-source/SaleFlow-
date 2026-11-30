@@ -1,91 +1,264 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Logo } from "@/components/brand";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth";
-import { Button, ErrorNote, Field, Input } from "@/components/ui";
+import { AuthShell, fieldClass, Label, Notice, PasswordInput, SubmitButton, translate } from "@/components/auth-ui";
 import { supabase } from "@/lib/supabase";
+import { formatPhone } from "@/lib/receipt";
+
+type Mode = "entrar" | "criar" | "esqueci";
+
+const SEGMENTS = ["Loja", "Roupas", "Joias e semijoias", "Comida", "Revenda", "Eletrônicos", "Veículos", "Serviços", "Outro"];
+
+/** Link que volta para o app depois de confirmar o e-mail ou trocar a senha. */
+const backUrl = () => location.origin + location.pathname.replace(/entrar\/?$/, "");
+
+
+function strength(p: string) {
+  let s = 0;
+  if (p.length >= 6) s++;
+  if (p.length >= 10) s++;
+  if (/\d/.test(p) && /[a-z]/i.test(p)) s++;
+  if (/[^a-z0-9]/i.test(p) || /[A-Z]/.test(p)) s++;
+  return s; // 0..4
+}
 
 export default function EntrarPage() {
   const router = useRouter();
   const { ready, user } = useAuth();
-  const [mode, setMode] = useState<"entrar" | "criar">("entrar");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<Mode>("entrar");
+  const [step, setStep] = useState<1 | 2>(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [business, setBusiness] = useState("");
+  const [segment, setSegment] = useState("");
 
   useEffect(() => {
     if (!supabase || (ready && user)) router.replace("/");
   }, [ready, user, router]);
 
-  async function submit(e: React.FormEvent) {
+  const go = (m: Mode) => {
+    setMode(m);
+    setStep(1);
+    setError(null);
+    setInfo(null);
+  };
+
+  async function login(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase) return;
     setBusy(true);
     setError(null);
-    setInfo(null);
-    const res =
-      mode === "entrar"
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({
-            email,
-            password,
-            options: { emailRedirectTo: location.origin + location.pathname.replace(/entrar\/?$/, "") },
-          });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (res.error) {
-      setError(
-        res.error.message.includes("Invalid login")
-          ? "E-mail ou senha incorretos."
-          : res.error.message,
-      );
-      return;
+    if (error) setError(translate(error.message));
+  }
+
+  async function forgot(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase) return;
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: backUrl() });
+    setBusy(false);
+    if (error) return setError(translate(error.message));
+    setInfo("Pronto! Mandamos um link para o seu e-mail. Abra ele para criar uma senha nova.");
+  }
+
+  function next(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (password.length < 6) return setError("A senha precisa ter pelo menos 6 caracteres.");
+    setStep(2);
+  }
+
+  async function signup(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase) return;
+    setBusy(true);
+    setError(null);
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        emailRedirectTo: backUrl(),
+        data: { name: name.trim(), phone: phone.replace(/\D/g, ""), business_name: business.trim(), segment },
+      },
+    });
+    setBusy(false);
+    if (error) {
+      setStep(1);
+      return setError(translate(error.message));
     }
-    if (mode === "criar" && !res.data.session) {
-      setInfo("Conta criada. Confirme pelo link que mandamos no seu e-mail e depois entre.");
+    if (!data.session) {
       setMode("entrar");
+      setStep(1);
+      setInfo(`Conta criada! Mandamos um link para ${email.trim()}. Abra ele para confirmar e depois entre aqui.`);
     }
   }
 
+  const subtitle =
+    mode === "criar" ? "Crie sua conta em 1 minuto." : mode === "esqueci" ? "Vamos criar uma senha nova." : "Entre para registrar suas vendas de hoje.";
+  const st = strength(password);
+
   return (
-    <div className="grid min-h-dvh place-items-center px-5">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 border-b-2 border-green pb-4">
-          <Logo size="lg" />
-          <p className="mt-1 text-muted">Controle de vendas do seu negócio.</p>
+    <AuthShell subtitle={subtitle}>
+      {mode !== "esqueci" && (
+        <div className="mb-6 grid grid-cols-2 rounded-xl bg-[#ece6d7] p-1">
+          {(["entrar", "criar"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => go(m)}
+              className={`rounded-[9px] py-2.5 font-semibold ${mode === m ? "bg-white text-green shadow-sm" : "text-muted"}`}
+            >
+              {m === "entrar" ? "Entrar" : "Criar conta"}
+            </button>
+          ))}
         </div>
+      )}
 
-        <form onSubmit={submit} className="space-y-4">
-          <ErrorNote message={error} />
-          {info && <p className="rounded-box border border-leaf/40 px-3 py-2 text-sm text-leaf">{info}</p>}
-          <Field label="E-mail">
-            <Input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-          <Field label="Senha" hint={mode === "criar" ? "Mínimo de 6 caracteres." : undefined}>
-            <Input
-              type="password"
-              required
-              minLength={6}
-              autoComplete={mode === "entrar" ? "current-password" : "new-password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
-          <Button variant="primary" className="w-full" disabled={busy}>
-            {busy ? "Aguarde…" : mode === "entrar" ? "Entrar" : "Criar conta"}
-          </Button>
+      {error && <Notice kind="erro">{error}</Notice>}
+      {info && <Notice kind="ok">{info}</Notice>}
+
+      {mode === "entrar" && (
+        <form onSubmit={login} className="space-y-4">
+          <label className="block">
+            <Label>E-mail</Label>
+            <input className={fieldClass} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label className="block">
+            <Label>Senha</Label>
+            <PasswordInput required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <div className="-mt-1 text-right">
+            <button type="button" onClick={() => go("esqueci")} className="text-sm font-semibold text-green">
+              Esqueci minha senha
+            </button>
+          </div>
+          <SubmitButton busy={busy}>Entrar</SubmitButton>
         </form>
+      )}
 
-        <button
-          className="mt-5 w-full text-center text-sm text-muted underline underline-offset-4 hover:text-ink"
-          onClick={() => setMode(mode === "entrar" ? "criar" : "entrar")}
-        >
-          {mode === "entrar" ? "Ainda não tem conta? Criar agora" : "Já tenho conta. Entrar"}
-        </button>
-      </div>
-    </div>
+      {mode === "esqueci" && (
+        <form onSubmit={forgot} className="space-y-4">
+          <h2 className="text-xl font-bold text-green">Esqueceu a senha?</h2>
+          <p className="-mt-2 text-sm text-muted">Digite seu e-mail. Vamos mandar um link para você criar uma senha nova.</p>
+          <label className="block">
+            <Label>E-mail</Label>
+            <input className={fieldClass} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <SubmitButton busy={busy}>Mandar link</SubmitButton>
+          <button type="button" onClick={() => go("entrar")} className="w-full text-center text-sm font-semibold text-green">
+            Voltar para entrar
+          </button>
+        </form>
+      )}
+
+      {mode === "criar" && (
+        <>
+          <div className="mb-5 flex gap-2">
+            {["Sua conta", "Seu negócio"].map((t, i) => (
+              <span
+                key={t}
+                className={`stamp flex-1 border-b-[3px] px-1 py-2 text-center text-[12px] font-bold uppercase tracking-widest ${
+                  step === i + 1 ? "border-green text-green" : "border-line text-muted"
+                }`}
+              >
+                {i + 1} · {t}
+              </span>
+            ))}
+          </div>
+
+          {step === 1 ? (
+            <form onSubmit={next} className="space-y-4">
+              <label className="block">
+                <Label>Seu nome</Label>
+                <input className={fieldClass} required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label className="block">
+                <Label>WhatsApp</Label>
+                <input
+                  className={fieldClass}
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="(11) 91234-5678"
+                  value={phone}
+                  onChange={(e) => setPhone(formatPhone(e.target.value))}
+                />
+              </label>
+              <label className="block">
+                <Label>E-mail</Label>
+                <input className={fieldClass} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <span className="mt-1.5 block text-[13px] text-muted">Use o mesmo e-mail que você usou para pagar.</span>
+              </label>
+              <label className="block">
+                <Label>Crie uma senha</Label>
+                <PasswordInput required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                <span className="mt-2 block h-[5px] overflow-hidden rounded bg-line">
+                  <span
+                    className={`block h-full transition-all ${st <= 1 ? "bg-brick" : st === 2 ? "bg-amber" : "bg-green"}`}
+                    style={{ width: `${password ? Math.max(st, 1) * 25 : 0}%` }}
+                  />
+                </span>
+                <span className="mt-1.5 block text-[13px] text-muted">
+                  {!password
+                    ? "Use pelo menos 6 letras ou números."
+                    : st <= 1
+                      ? "Senha fraca. Que tal misturar letras e números?"
+                      : st === 2
+                        ? "Boa! Dá para deixar ainda mais forte."
+                        : "Ótima senha!"}
+                </span>
+              </label>
+              <SubmitButton busy={false}>Continuar</SubmitButton>
+            </form>
+          ) : (
+            <form onSubmit={signup} className="space-y-4">
+              <label className="block">
+                <Label>Nome do seu negócio</Label>
+                <input
+                  className={fieldClass}
+                  required
+                  placeholder="Ex.: Loja da Ana"
+                  value={business}
+                  onChange={(e) => setBusiness(e.target.value)}
+                />
+                <span className="mt-1.5 block text-[13px] text-muted">Aparece no comprovante que seu cliente recebe.</span>
+              </label>
+              <div>
+                <Label>O que você vende?</Label>
+                <div className="flex flex-wrap gap-2">
+                  {SEGMENTS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSegment(s)}
+                      className={`rounded-full border-[1.5px] px-3.5 py-2 text-sm font-semibold ${
+                        segment === s ? "border-green bg-green text-lime" : "border-line bg-white text-ink"
+                      }`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <SubmitButton busy={busy}>Criar minha conta</SubmitButton>
+              <button type="button" onClick={() => setStep(1)} className="w-full text-center text-sm font-semibold text-green">
+                Voltar
+              </button>
+              <p className="text-center text-[12.5px] text-muted">Ao criar a conta você aceita os termos de uso.</p>
+            </form>
+          )}
+        </>
+      )}
+    </AuthShell>
   );
 }

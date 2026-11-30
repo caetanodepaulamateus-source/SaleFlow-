@@ -154,7 +154,10 @@ export function supabaseStore(db: SupabaseClient): Store {
 
     async getSettings() {
       const row = check(await db.from("profiles").select("business_name").maybeSingle()) as any;
-      return { businessName: row?.business_name ?? "" };
+      if (row?.business_name) return { businessName: row.business_name };
+      // Primeiro acesso: usa o nome do negócio informado no cadastro.
+      const { data } = await db.auth.getUser();
+      return { businessName: String(data.user?.user_metadata?.business_name ?? "") };
     },
     async saveSettings(s) {
       const { data } = await db.auth.getUser();
