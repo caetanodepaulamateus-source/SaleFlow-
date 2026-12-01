@@ -86,7 +86,16 @@ Deno.serve(async (req) => {
   // Só mexe no prazo quando entrou dinheiro (ou quando a Kiwify informa a próxima cobrança).
   if (status === "ativa" || next) row.current_period_end = periodEnd;
 
-  const { error } = await db.from("subscriptions").upsert(row, { onConflict: "email" });
+  // Código curto do pedido: o app usa para achar o e-mail da compra no cadastro.
+  const ref = str(get(order, "order_ref"));
+  if (ref) row.kiwify_order_ref = ref;
+
+  let { error } = await db.from("subscriptions").upsert(row, { onConflict: "email" });
+  // Se o liberar-acesso.sql ainda não foi rodado, a coluna não existe: grava sem ela.
+  if (error && ref && /kiwify_order_ref/.test(error.message)) {
+    delete row.kiwify_order_ref;
+    ({ error } = await db.from("subscriptions").upsert(row, { onConflict: "email" }));
+  }
   if (error) return new Response(error.message, { status: 500 });
   return new Response("ok");
 });

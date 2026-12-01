@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth";
+import { GrantAccess } from "@/components/grant-access";
 import { Button, ConfirmButton, ErrorNote, Field, Input, PageHeader } from "@/components/ui";
 import { store } from "@/lib/store";
 import { clearLocalData } from "@/lib/store/local";
@@ -68,6 +69,8 @@ export default function Ajustes() {
           </>
         )}
       </section>
+
+      {store.mode !== "local" && <GrantAccess />}
 
       <section className="mt-10 border-t border-line pt-5">
         <h2 className="mb-2 font-bold">Instalar no celular</h2>

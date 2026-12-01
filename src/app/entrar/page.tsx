@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth";
 import { AuthShell, fieldClass, Label, Notice, PasswordInput, SubmitButton, translate } from "@/components/auth-ui";
 import { supabase } from "@/lib/supabase";
 import { formatPhone } from "@/lib/receipt";
+import { forgetPurchase, readPurchase } from "@/lib/purchase";
 
 type Mode = "entrar" | "criar" | "esqueci";
 
@@ -39,10 +40,45 @@ export default function EntrarPage() {
   const [password, setPassword] = useState("");
   const [business, setBusiness] = useState("");
   const [segment, setSegment] = useState("");
+  /** Veio da Kiwify depois de pagar. "buscando": esperando o aviso da compra chegar. */
+  const [purchase, setPurchase] = useState<null | "buscando" | "achou" | "sem-email">(null);
 
   useEffect(() => {
     if (!supabase || (ready && user)) router.replace("/");
   }, [ready, user, router]);
+
+  // Depois de pagar, a Kiwify abre o app com o pedido no link: já abre em "Criar conta"
+  // com o e-mail da compra preenchido e travado.
+  useEffect(() => {
+    const p = readPurchase();
+    if (!p) return;
+    let stop = false;
+    const found = (mail: string) => {
+      setEmail(mail);
+      setPurchase("achou");
+    };
+    queueMicrotask(() => {
+      setMode("criar");
+      if (p.email) return found(p.email);
+      if (!p.order || !supabase) return setPurchase("sem-email");
+      setPurchase("buscando");
+      // O aviso da Kiwify pode chegar uns segundos depois da pessoa cair aqui.
+      const order = p.order;
+      (async () => {
+        for (let i = 0; i < 10 && !stop; i++) {
+          const { data } = await supabase!.rpc("purchase_email", { order_code: order });
+          if (stop) return;
+          if (typeof data === "string" && data) return found(data);
+          await new Promise((r) => setTimeout(r, 2500));
+        }
+        if (!stop) setPurchase("sem-email");
+      })();
+    });
+    return () => {
+      stop = true;
+    };
+  }, []);
+  const locked = purchase === "achou";
 
   const go = (m: Mode) => {
     setMode(m);
@@ -95,8 +131,15 @@ export default function EntrarPage() {
     setBusy(false);
     if (error) {
       setStep(1);
+      // Já tem conta com esse e-mail: leva para "Entrar" com ele preenchido.
+      if (/already registered|already been registered/i.test(error.message)) {
+        setMode("entrar");
+        setPassword("");
+        return setInfo("Você já tem conta com esse e-mail. É só entrar com sua senha.");
+      }
       return setError(translate(error.message));
     }
+    forgetPurchase();
     if (!data.session) {
       setMode("entrar");
       setStep(1);
@@ -105,7 +148,10 @@ export default function EntrarPage() {
   }
 
   const subtitle =
-    mode === "criar" ? "Crie sua conta em 1 minuto." : mode === "esqueci" ? "Vamos criar uma senha nova." : "Entre para registrar suas vendas de hoje.";
+    mode === "criar" && purchase
+      ? "Compra confirmada! Agora é só criar sua senha."
+      : mode === "criar"
+        ? "Crie sua conta em 1 minuto." : mode === "esqueci" ? "Vamos criar uma senha nova." : "Entre para registrar suas vendas de hoje.";
   const st = strength(password);
 
   return (
@@ -196,8 +242,27 @@ export default function EntrarPage() {
               </label>
               <label className="block">
                 <Label>E-mail</Label>
-                <input className={fieldClass} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-                <span className="mt-1.5 block text-[13px] text-muted">Use o mesmo e-mail que você usou para pagar.</span>
+                <input
+                  className={`${fieldClass} ${locked ? "cursor-not-allowed bg-[#f3efe4] text-ink/80" : ""}`}
+                  type="email"
+                  required
+                  autoComplete="email"
+                  readOnly={locked || purchase === "buscando"}
+                  placeholder={purchase === "buscando" ? "Buscando o e-mail da sua compra…" : undefined}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+                {locked ? (
+                  <span className="mt-1.5 block text-[13px] font-semibold text-leaf">
+                    ✓ É o e-mail da sua compra. Sua conta já sai liberada.
+                  </span>
+                ) : purchase === "buscando" ? (
+                  <span className="mt-1.5 block text-[13px] text-muted">Só um instante, estamos achando sua compra.</span>
+                ) : (
+                  <span className="mt-2 block rounded-[8px] bg-lime/40 px-3 py-2 text-[13.5px] text-green">
+                    Use o <b>mesmo e-mail</b> que você usou para pagar. Se for diferente, sua conta não é liberada.
+                  </span>
+                )}
               </label>
               <label className="block">
                 <Label>Crie uma senha</Label>

@@ -22,6 +22,13 @@ Para guardar os dados na nuvem, com login e acesso de qualquer aparelho, ligue o
 3. Em **Project Settings > API**, copie a **Project URL** e a chave **anon public**.
 4. Coloque esses dois valores nas variáveis `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`: na Vercel (em Settings > Environment Variables) ou num arquivo `.env.local` para rodar no computador (veja `.env.example`).
 
+## Cadastro com o e-mail da compra (Kiwify)
+
+1. No Supabase, rode [`supabase/liberar-acesso.sql`](supabase/liberar-acesso.sql) no SQL Editor (troque `SEU-EMAIL-AQUI` pelo seu e-mail antes).
+2. Na Kiwify, em cada produto, em **Página de obrigado**, coloque o endereço do app com `?compra=1` no fim, por exemplo `https://<seu-site>/app/?compra=1`.
+3. Depois de pagar, o cliente cai no cadastro já em **Criar conta**. Se a Kiwify mandar o número do pedido no link, o e-mail da compra aparece preenchido e travado. Se não mandar, aparece um aviso bem visível para usar o mesmo e-mail.
+4. Em **Ajustes > Liberar um cliente** (só aparece para você), dá para liberar alguém na hora pelo e-mail.
+
 ## Colocar no ar (Vercel)
 
 1. Entre em [vercel.com](https://vercel.com) com sua conta do GitHub.
