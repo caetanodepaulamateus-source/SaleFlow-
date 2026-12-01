@@ -117,14 +117,8 @@ export default function EntrarPage() {
     setError(null);
     setNoPurchase(null);
     if (password.length < 6) return setError("A senha precisa ter pelo menos 6 caracteres.");
-    // Só cria conta quem comprou: confere antes de pedir os dados do negócio.
-    if (supabase) {
-      setBusy(true);
-      const { data, error } = await supabase.rpc("purchase_ok", { check_email: email.trim() });
-      setBusy(false);
-      // Enquanto a trava não foi instalada no banco (PGRST202), deixa seguir.
-      if (!error && data === false) return setNoPurchase(email.trim().toLowerCase());
-    }
+    // A checagem de compra fica só no banco (trava no cadastro), para ninguém
+    // conseguir consultar quais e-mails compraram. Quem não comprou vê o aviso no signUp.
     setStep(2);
   }
 

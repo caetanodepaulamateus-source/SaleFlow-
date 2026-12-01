@@ -22,8 +22,9 @@ as $$
   ) or exists (select 1 from admins where email = lower(trim(check_email)));
 $$;
 
--- O app pergunta antes de pedir os dados do negócio, para avisar logo quem não comprou.
-grant execute on function purchase_ok(text) to anon, authenticated;
+-- Só o banco usa essa checagem (na trava abaixo). Ninguém de fora consegue chamá-la,
+-- para não dar para descobrir quais e-mails compraram.
+revoke execute on function purchase_ok(text) from public, anon, authenticated;
 
 -- 2) A trava de verdade: o banco recusa criar o usuário se não houver compra.
 create or replace function block_signup_without_purchase() returns trigger
