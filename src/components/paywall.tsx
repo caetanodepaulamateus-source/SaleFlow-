@@ -10,6 +10,9 @@ export const CHECKOUT = {
   anual: "https://pay.kiwify.com.br/n3Nz5e0",
 };
 
+/** Abre o pagamento da Kiwify já com o e-mail da conta preenchido. */
+const withEmail = (url: string, email: string) => (email ? `${url}?email=${encodeURIComponent(email)}` : url);
+
 type Access = "checking" | "ok" | "blocked";
 
 /** Pergunta ao Supabase se a pessoa logada tem assinatura ativa. */
@@ -38,13 +41,13 @@ export function Paywall({ email, onRetry }: { email: string; onRetry: () => void
         </div>
         <h1 className="text-2xl font-bold text-green">Falta ativar sua assinatura</h1>
         <p className="mt-2 text-muted">
-          Sua conta foi criada. Para começar a usar o SaleFlow, escolha um plano. Use o mesmo e-mail na compra:{" "}
+          Sua conta foi criada. Para começar a usar o SaleFlow, escolha um plano. Na compra, use este mesmo e-mail (ele já vai preenchido):{" "}
           <b className="text-ink">{email}</b>
         </p>
 
         <div className="mt-6 grid gap-3">
           <a
-            href={CHECKOUT.anual}
+            href={withEmail(CHECKOUT.anual, email)}
             target="_blank"
             rel="noreferrer"
             className="relative block rounded-box border-2 border-green bg-card p-4 hover:bg-white"
@@ -57,7 +60,7 @@ export function Paywall({ email, onRetry }: { email: string; onRetry: () => void
             <div className="text-sm text-muted">à vista no Pix ou em até 12x no cartão</div>
           </a>
           <a
-            href={CHECKOUT.semestral}
+            href={withEmail(CHECKOUT.semestral, email)}
             target="_blank"
             rel="noreferrer"
             className="block rounded-box border border-line bg-card p-4 hover:border-green"
