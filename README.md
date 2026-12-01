@@ -1,4 +1,4 @@
-# SaleFlow
+# Anotou
 
 Controle de vendas, produtos e clientes. É um site que pode ser instalado na tela inicial do celular e funciona como um app (PWA).
 

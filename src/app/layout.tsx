@@ -9,9 +9,9 @@ const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["lati
 const courier = Courier_Prime({ variable: "--font-courier", subsets: ["latin"], weight: ["400", "700"] });
 
 export const metadata: Metadata = {
-  title: "SaleFlow",
+  title: "Anotou",
   description: "Controle de vendas, produtos e clientes.",
-  appleWebApp: { capable: true, title: "SaleFlow", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Anotou", statusBarStyle: "default" },
   icons: { apple: "/icon-192.png" },
 };
 
