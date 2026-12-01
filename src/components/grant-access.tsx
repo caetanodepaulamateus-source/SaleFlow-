@@ -5,7 +5,7 @@ import { Button, Field, Input } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 
 /**
- * Só aparece para o dono do SaleFlow (e-mails na tabela "admins").
+ * Só aparece para o dono do Anotou (e-mails na tabela "admins").
  * Libera um cliente na hora pelo e-mail, para quem pagou com um e-mail e criou a conta com outro.
  */
 export function GrantAccess() {

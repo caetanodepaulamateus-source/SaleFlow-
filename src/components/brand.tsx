@@ -34,16 +34,16 @@ export function Logo({ size = "md", light = false }: { size?: "md" | "lg"; light
     <span className={`inline-flex items-center gap-2 ${light ? "text-paper" : "text-green"}`}>
       <Mark className={lg ? "h-12 w-12" : "h-8 w-8"} color={light ? "#d2ec5c" : "#17402f"} />
       <span className={`stamp font-bold uppercase ${lg ? "text-[30px] tracking-[0.12em]" : "text-[19px] tracking-[0.1em]"}`}>
-        SaleFlow
+        Anotou
       </span>
     </span>
   );
 }
 
-/** Carimbo completo: dois círculos, "SALEFLOW · VENDEU · ANOTOU" em volta e o S no meio. */
+/** Carimbo completo: dois círculos, "ANOTOU · VENDEU, ANOTOU" em volta e o S no meio. */
 export function Seal({ className = "h-36 w-36", color = "#d2ec5c" }: { className?: string; color?: string }) {
   const id = useId().replace(/:/g, "");
-  const ring = "SALEFLOW · VENDEU · ANOTOU · ";
+  const ring = "ANOTOU · VENDEU, ANOTOU · ";
   return (
     <svg viewBox="0 0 240 240" className={className} aria-hidden>
       <defs>

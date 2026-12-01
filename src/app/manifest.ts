@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "SaleFlow",
-    short_name: "SaleFlow",
+    name: "Anotou",
+    short_name: "Anotou",
     description: "Controle de vendas, produtos e clientes.",
     start_url: "/",
     display: "standalone",

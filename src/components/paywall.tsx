@@ -41,7 +41,7 @@ export function Paywall({ email, onRetry }: { email: string; onRetry: () => void
         </div>
         <h1 className="text-2xl font-bold text-green">Falta ativar sua assinatura</h1>
         <p className="mt-2 text-muted">
-          Sua conta foi criada. Para começar a usar o SaleFlow, escolha um plano. Na compra, use este mesmo e-mail (ele já vai preenchido):{" "}
+          Sua conta foi criada. Para começar a usar o Anotou, escolha um plano. Na compra, use este mesmo e-mail (ele já vai preenchido):{" "}
           <b className="text-ink">{email}</b>
         </p>
 

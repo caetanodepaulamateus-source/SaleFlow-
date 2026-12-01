@@ -1,7 +1,8 @@
 # Publica no GitHub Pages:
 #   /       página de vendas
 #   /app/   app de verdade (com login no Supabase)
-# Endereço: https://caetanodepaulamateus-source.github.io/SaleFlow-/
+# Endereço: https://vendeuanotou.com.br/ (domínio configurado em Settings > Pages)
+# Endereço antigo: https://caetanodepaulamateus-source.github.io/SaleFlow-/
 name: Publicar site
 
 on:
