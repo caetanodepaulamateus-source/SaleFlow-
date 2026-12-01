@@ -265,7 +265,8 @@ html[data-mov="on"] .s3::after{animation:resp 8s ease-in-out infinite reverse}
 .baixa__p{font-size:13px;color:var(--mut);margin-left:6px}
 .ov[hidden],.and-dlg[hidden]{display:none!important}
 .ov{position:fixed;inset:0;z-index:150;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
-.ov__f{position:absolute;inset:0;background:#030a07c0;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.ov__f{position:absolute;inset:0;background:#030a07e8}
+@media (hover:none){.glass{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}.pill,.btn--v{-webkit-backdrop-filter:none;backdrop-filter:none;background:#17402fd9}}
 .and-dlg{position:relative;width:min(340px,100%);background:#fff;color:#1b1b1b;border-radius:28px;padding:24px 22px 16px;font-family:system-ui,sans-serif;box-shadow:0 30px 80px #0007}
 .and-dlg h5{font-size:20px;font-weight:500;margin-bottom:18px}
 .and-dlg p{font-size:14px;color:#555;line-height:1.5}
@@ -538,7 +539,6 @@ html[data-mov="off"] [data-rv]{opacity:1;transform:none;transition:none}
     <div><a class="logo" href="#inicio"><img src="img/anotou-horizontal-claro.svg" alt="Anotou"></a><p>Vendeu, anotou.</p></div>
     <nav><a href="#inicio">O app</a><a href="#recursos">Recursos</a><a href="#instalar">Baixar app</a><a href="#planos">Planos</a><a href="app/">Entrar</a></nav>
     <div class="rs__c">
-      <label class="mov"><span>Efeitos de movimento</span><input type="checkbox" id="mov" checked><i></i></label>
     </div>
   </div>
   <p class="rs__b"><span>© 2026 ANOTOU · VENDEUANOTOU.COM.BR</span><span>AS TELAS MOSTRAM DADOS DE EXEMPLO</span></p>
@@ -574,11 +574,12 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const reduz = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const toque = matchMedia("(hover:none)").matches;
+const parado = () => document.hidden || document.body.classList.contains("trava");
 const guarda = { ler(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const brl = (n) => "R$ " + n.toLocaleString("pt-BR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 
-let mov = guarda.ler("an.mov", !reduz);
-$("#mov").checked = mov;
+const mov = false; /* efeitos de movimento sempre desligados */
 const setMov = () => { document.documentElement.dataset.mov = mov ? "on" : "off"; };
 setMov();
 
@@ -589,8 +590,9 @@ setMov();
   const rola = () => { o.r = Math.min(scrollY, 1600) / 1600; }; addEventListener("scroll", rola, { passive: true }); rola();
   let ant = null;
   const f = (t) => {
-    requestAnimationFrame(f); if (document.hidden) { ant = null; return; }
-    const dt = ant === null ? 0 : Math.min((t - ant) / 1000, .05); ant = t; if (mov) s.t += dt;
+    requestAnimationFrame(f); if (parado()) { ant = null; return; }
+    const dt = ant === null ? 0 : Math.min((t - ant) / 1000, .05); ant = t; if (mov && !toque) s.t += dt;
+    if (toque && Math.abs(o.r - s.r) < .0005 && s.t === 0 && dt > 0) return;
     const k = -Math.expm1(-dt * 2.4);
     s.x += ((mov ? o.x : 0) - s.x) * k; s.y += ((mov ? o.y : 0) - s.y) * k; s.r += ((mov ? o.r : 0) - s.r) * k;
     const u = mov ? Math.sin(s.t * .09) * 12 : 0, d = mov ? Math.cos(s.t * .07) * 7 : 0;
@@ -619,7 +621,6 @@ let girando = mov, arrasta = null, ultTroca = 0;
 const setGirar = (v) => { girando = v; $("#girar").textContent = v ? "❚❚ Pausar" : "▶ Girar"; };
 setGirar(mov);
 $("#girar").addEventListener("click", () => setGirar(!girando));
-$("#mov").addEventListener("change", (e) => { mov = e.target.checked; guarda.gravar("an.mov", mov); setMov(); setGirar(mov); });
 $("#reset").addEventListener("click", () => { rot.vel = 0; alvo.x = LS.x; rot.off = Math.round(rot.off / (Math.PI * 2)) * Math.PI * 2; });
 
 function estudio() {
@@ -641,7 +642,7 @@ const plano = (w, h, r, seg = 24) => { const g = new THREE.ShapeGeometry(forma(w
 function celular() {
   const host = $("#cv");
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setClearColor(0, 0); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+  r.setPixelRatio(Math.min(devicePixelRatio, toque ? 1.5 : 2)); r.setClearColor(0, 0); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
   host.appendChild(r.domElement);
   const cena3 = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 40); cam.position.z = 7.4;
   const pm = new THREE.PMREMGenerator(r); cena3.environment = pm.fromScene(estudio(), .02).texture;
@@ -686,9 +687,10 @@ function celular() {
     rot.off += dx; rot.vel = rot.vel * .6 + (dx / dts) * .4; alvo.x = clamp(alvo.x + (e.clientY - arrasta.y) * .004, -.7, .7); arrasta = { x: e.clientX, y: e.clientY, t: now }; });
   const solta = () => { arrasta = null; }; host.addEventListener("pointerup", solta); host.addEventListener("pointercancel", solta);
   host.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { rot.vel -= 3; e.preventDefault(); } if (e.key === "ArrowRight") { rot.vel += 3; e.preventDefault(); } });
-  let ant = null, t = 0;
+  let ant = null, t = 0, naTela = true;
+  new IntersectionObserver((es) => { naTela = es[0].isIntersecting; }).observe(host);
   const f = (ms) => {
-    requestAnimationFrame(f); if (document.hidden) { ant = null; return; }
+    requestAnimationFrame(f); if (parado() || !naTela) { ant = null; return; }
     const dt = ant === null ? 0 : Math.min((ms - ant) / 1000, .05); ant = ms; if (girando) t += dt;
     if (!arrasta) {
       rot.off += rot.vel * dt; rot.vel *= Math.exp(-dt * 2.2);
@@ -760,19 +762,19 @@ try { celular(); } catch (e) { console.warn("3D indisponível", e); }
       tq.style.setProperty("--tx", (a.left - b.left + a.width / 2) + "px"); tq.style.setProperty("--ty", (a.top - b.top + a.height / 2) + "px"); tq.classList.add("on");
     } else tq.classList.remove("on");
   };
-  const roda = () => { clearTimeout(tim); if (!mov) return; tim = setTimeout(() => { p = (p + 1) % N(); pinta(); roda(); }, p === N() - 1 ? 3200 : DUR[p]); };
+  const roda = () => { clearTimeout(tim); if (reduz) return; tim = setTimeout(() => { p = (p + 1) % N(); pinta(); roda(); }, p === N() - 1 ? 3200 : DUR[p]); };
   const monta = () => {
     telaI.innerHTML = SO[so].tela; telaI.dataset.so = so;
     $("#passosI").innerHTML = SO[so].passos.map(([a, b], i) => `<li><b>${i + 1}</b><span>${a}<br><small>${b}</small></span></li>`).join("");
     $("#notaI").textContent = SO[so].nota;
     $$("#so button").forEach((x) => x.classList.toggle("sel", x.dataset.so === so));
-    const v = $("#vidI"), ehI = so === "ios"; $("#foneAnim").hidden = ehI; v.hidden = !ehI;
+    const v = $("#vidI"), ehI = so === "ios";
+    if (!v.dataset.obs) { v.dataset.obs = 1; new IntersectionObserver((es) => { if (v.hidden) return; es[0].isIntersecting ? v.play().catch(() => {}) : v.pause(); }).observe(v); } $("#foneAnim").hidden = ehI; v.hidden = !ehI;
     if (ehI) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause();
     p = 0; requestAnimationFrame(() => { pinta(); roda(); });
   };
   $("#so").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; so = b.dataset.so; monta(); });
   $("#passosI").addEventListener("click", (e) => { const li = e.target.closest("li"); if (!li) return; p = $$("#passosI li").indexOf(li); pinta(); roda(); });
-  $("#mov").addEventListener("change", roda);
   monta();
   window.__passo = (k) => { clearTimeout(tim); p = k; pinta(); };
   window.__inst = (s, k) => { so = s; monta(); clearTimeout(tim); p = k; pinta(); };
