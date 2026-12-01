@@ -11,7 +11,7 @@ export const CHECKOUT = {
 };
 
 /** Abre o pagamento da Kiwify já com o e-mail da conta preenchido. */
-const withEmail = (url: string, email: string) => (email ? `${url}?email=${encodeURIComponent(email)}` : url);
+export const withEmail = (url: string, email: string) => (email ? `${url}?email=${encodeURIComponent(email)}` : url);
 
 type Access = "checking" | "ok" | "blocked";
 

@@ -27,7 +27,8 @@ Para guardar os dados na nuvem, com login e acesso de qualquer aparelho, ligue o
 1. No Supabase, rode [`supabase/liberar-acesso.sql`](supabase/liberar-acesso.sql) no SQL Editor (troque `SEU-EMAIL-AQUI` pelo seu e-mail antes).
 2. Na Kiwify, em cada produto, em **Página de obrigado**, coloque o endereço do app com `?compra=1` no fim, por exemplo `https://vendeuanotou.com.br/app/?compra=1`.
 3. Depois de pagar, o cliente cai no cadastro já em **Criar conta**. Se a Kiwify mandar o número do pedido no link, o e-mail da compra aparece preenchido e travado. Se não mandar, aparece um aviso bem visível para usar o mesmo e-mail.
-4. Em **Ajustes > Liberar um cliente** (só aparece para você), dá para liberar alguém na hora pelo e-mail.
+4. **Só cria conta quem pagou:** rode também [`supabase/so-quem-pagou.sql`](supabase/so-quem-pagou.sql). O cadastro passa a aceitar só e-mails com compra aprovada (ou liberados por você). Quem já tem conta continua entrando.
+5. Em **Ajustes > Liberar um cliente** (só aparece para você), dá para liberar alguém na hora pelo e-mail.
 
 ## Colocar no ar (Vercel)
 

@@ -32,7 +32,7 @@ export function GrantAccess() {
       return setMsg({ ok: false, text: /inválido/.test(error.message) ? "Confira o e-mail digitado." : error.message });
     }
     const until = new Date(data as string).toLocaleDateString("pt-BR");
-    setMsg({ ok: true, text: `Pronto! ${mail} está liberado até ${until}. Peça para a pessoa tocar em “Já paguei, verificar”.` });
+    setMsg({ ok: true, text: `Pronto! ${mail} está liberado até ${until}. A pessoa já pode criar a conta (ou tocar em “Já paguei, verificar”, se já tiver uma).` });
     setEmail("");
   }
 
@@ -40,10 +40,10 @@ export function GrantAccess() {
     <section className="mt-10 border-t border-line pt-5">
       <h2 className="mb-1 font-bold">Liberar um cliente</h2>
       <p className="mb-4 text-sm text-muted">
-        Só você vê isto. Use quando alguém pagou com um e-mail e criou a conta com outro: digite o e-mail da conta dele no app.
+        Só você vê isto. Use quando alguém pagou com um e-mail e quer usar outro no app: digite o e-mail que ele vai usar. Depois disso ele já consegue criar a conta.
       </p>
       <form onSubmit={grant} className="space-y-4">
-        <Field label="E-mail da conta do cliente">
+        <Field label="E-mail que o cliente vai usar no app">
           <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="cliente@gmail.com" />
         </Field>
         <div className="flex gap-2">
