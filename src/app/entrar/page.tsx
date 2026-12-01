@@ -279,7 +279,7 @@ export default function EntrarPage() {
                   <span className="mt-1.5 block text-[13px] text-muted">Só um instante, estamos achando sua compra.</span>
                 ) : (
                   <span className="mt-2 block rounded-[8px] bg-lime/40 px-3 py-2 text-[13.5px] text-green">
-                    Use o <b>mesmo e-mail</b> que você usou para pagar. Se for diferente, sua conta não é liberada.
+                    Use o <b>mesmo e-mail</b> que você usou para pagar. Se for diferente, não dá para criar a conta.
                   </span>
                 )}
               </label>
