@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PeriodPicker, periodRange, type Period } from "@/components/period";
 import { Button, ConfirmButton, Empty, ErrorNote, PageHeader } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
+import { useIsAdmin } from "@/components/use-admin";
 import { dateTime, money } from "@/lib/format";
 import { summarize } from "@/lib/stats";
 import { store } from "@/lib/store";
@@ -31,15 +32,23 @@ export default function Vendas() {
   }
 
   const s = data ? summarize(data) : null;
+  const admin = useIsAdmin();
 
   return (
     <div>
       <PageHeader
         title="Vendas"
         action={
-          <Link href="/vender" className="hidden md:block">
-            <Button variant="primary">Nova venda</Button>
-          </Link>
+          <div className="flex gap-2">
+            {admin && (
+              <Link href="/importar">
+                <Button variant="ghost">Importar planilha</Button>
+              </Link>
+            )}
+            <Link href="/vender" className="hidden md:block">
+              <Button variant="primary">Nova venda</Button>
+            </Link>
+          </div>
         }
       />
       <ErrorNote message={error ?? actionError} />

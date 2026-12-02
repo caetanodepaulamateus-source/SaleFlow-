@@ -13,6 +13,7 @@ import Ajustes from "@/app/(app)/ajustes/page";
 import Mais from "@/app/(app)/mais/page";
 import Metas from "@/app/(app)/metas/page";
 import Caixa from "@/app/(app)/caixa/page";
+import Importar from "@/app/(app)/importar/page";
 import { AuthProvider } from "@/components/auth";
 import Entrar from "@/app/entrar/page";
 
@@ -27,6 +28,7 @@ const PAGES: Record<string, () => React.ReactNode> = {
   "/mais": Mais,
   "/metas": Metas,
   "/caixa": Caixa,
+  "/importar": Importar,
 };
 
 function App() {
