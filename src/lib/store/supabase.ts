@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Customer, Payment, Product, Sale, Store } from "../types";
+import type { Customer, NewSale, Payment, Product, Sale, Store } from "../types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -58,7 +58,11 @@ export function supabaseStore(db: SupabaseClient): Store {
     },
     async saveProduct(p, id) {
       const row = { name: p.name, price: p.price, cost: p.cost, stock: p.stock };
-      check(id ? await db.from("products").update(row).eq("id", id) : await db.from("products").insert(row));
+      if (id) {
+        check(await db.from("products").update(row).eq("id", id));
+        return id;
+      }
+      return (check(await db.from("products").insert(row).select("id").single()) as any).id as string;
     },
     async deleteProduct(id) {
       check(await db.from("products").delete().eq("id", id));
@@ -89,18 +93,21 @@ export function supabaseStore(db: SupabaseClient): Store {
       return rows(await q).map(toSale);
     },
     async createSale(s) {
-      return check(
-        await db.rpc("create_sale", {
-          p_customer_id: s.customerId,
-          p_payment: s.payment,
-          p_discount: s.discount,
-          p_items: s.items.map((i) => ({
-            product_id: i.productId,
-            quantity: i.quantity,
-            unit_price: i.unitPrice,
-          })),
-        }),
-      ) as string;
+      const res = await db.rpc("create_sale", {
+        p_customer_id: s.customerId,
+        p_payment: s.payment,
+        p_discount: s.discount,
+        p_items: s.items.map((i) => ({
+          product_id: i.productId,
+          product_name: i.productName,
+          quantity: i.quantity,
+          unit_price: i.unitPrice,
+        })),
+      });
+      if (!res.error) return res.data as string;
+      // Banco ainda com a função antiga (sem item avulso): grava a venda direto nas tabelas.
+      if (s.items.some((i) => !i.productId)) return createSaleDirect(db, s);
+      throw new Error(res.error.message);
     },
     async cancelSale(id) {
       check(await db.rpc("cancel_sale", { p_sale_id: id }));
@@ -204,4 +211,52 @@ export function supabaseStore(db: SupabaseClient): Store {
       }
     },
   };
+}
+
+/**
+ * Venda com item avulso quando o banco ainda não tem a função nova
+ * (supabase/venda-avulsa.sql). Faz o mesmo que create_sale, em passos.
+ */
+async function createSaleDirect(db: SupabaseClient, s: NewSale): Promise<string> {
+  const ids = s.items.flatMap((i) => (i.productId ? [i.productId] : []));
+  const products = ids.length ? rows(await db.from("products").select("id, name, cost, stock").in("id", ids)) : [];
+  const byId = new Map(products.map((p) => [p.id as string, p]));
+  if (ids.some((id) => !byId.has(id))) throw new Error("Produto não encontrado");
+
+  const subtotal = round(s.items.reduce((t, i) => t + i.quantity * i.unitPrice, 0));
+  const discount = round(Math.min(Math.max(s.discount, 0), subtotal));
+  const sale = check(
+    await db
+      .from("sales")
+      .insert({ customer_id: s.customerId, payment: s.payment, subtotal, discount, total: round(subtotal - discount) })
+      .select("id")
+      .single(),
+  ) as any;
+  const saleId = sale.id as string;
+
+  const res = await db.from("sale_items").insert(
+    s.items.map((i) => {
+      const p = i.productId ? byId.get(i.productId) : null;
+      return {
+        sale_id: saleId,
+        product_id: p ? p.id : null,
+        product_name: p ? p.name : i.productName,
+        quantity: i.quantity,
+        unit_price: i.unitPrice,
+        unit_cost: p ? Number(p.cost) : 0,
+      };
+    }),
+  );
+  if (res.error) {
+    await db.from("sales").delete().eq("id", saleId);
+    throw new Error(res.error.message);
+  }
+
+  for (const i of s.items) {
+    const p = i.productId ? byId.get(i.productId) : null;
+    if (!p) continue;
+    p.stock -= i.quantity;
+    await db.from("products").update({ stock: p.stock }).eq("id", p.id);
+  }
+  return saleId;
 }

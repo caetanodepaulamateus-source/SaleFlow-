@@ -4,7 +4,7 @@ Controle de vendas, produtos e clientes. É um site que pode ser instalado na te
 
 ## O que tem
 
-- **Nova venda:** toque nos produtos, escolha a forma de pagamento (dinheiro, Pix, débito ou crédito), o cliente (opcional) e um desconto. O estoque baixa sozinho.
+- **Nova venda:** toque nos produtos, escolha a forma de pagamento (dinheiro, Pix, débito ou crédito), o cliente (opcional) e um desconto. O estoque baixa sozinho. Produto que não está cadastrado também vende: em **Item sem cadastro** (ou quando a busca não acha nada) é só digitar nome e valor, e dá para marcar **Salvar nos meus produtos** para cadastrar ali mesmo.
 - **Vendas:** lista por período, com detalhes. Dá para cancelar uma venda, e os itens voltam para o estoque.
 - **Produtos:** preço, custo (com a margem calculada) e estoque.
 - **Clientes:** cadastro e histórico de compras.
@@ -22,6 +22,10 @@ Para guardar os dados na nuvem, com login e acesso de qualquer aparelho, ligue o
 2. No projeto, abra **SQL Editor**, clique em **New query**, cole o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**.
 3. Em **Project Settings > API**, copie a **Project URL** e a chave **anon public**.
 4. Coloque esses dois valores nas variáveis `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`: na Vercel (em Settings > Environment Variables) ou num arquivo `.env.local` para rodar no computador (veja `.env.example`).
+
+## Venda de produto sem cadastro
+
+Já funciona sem fazer nada. Para a venda com item avulso ser gravada de uma vez só (sem risco de ficar pela metade se a internet cair no meio), rode [`supabase/venda-avulsa.sql`](supabase/venda-avulsa.sql) uma vez no SQL Editor do Supabase.
 
 ## Cadastro com o e-mail da compra (Kiwify)
 
