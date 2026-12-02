@@ -71,7 +71,8 @@ export type NewSale = {
   customerId: string | null;
   payment: Payment;
   discount: number;
-  items: { productId: string; quantity: number; unitPrice: number }[];
+  /** productId null: item avulso, vendido sem estar cadastrado (não mexe no estoque). */
+  items: { productId: string | null; productName: string; quantity: number; unitPrice: number }[];
   /** Só no fiado: dia combinado para pagar. */
   dueDate?: string | null;
 };
@@ -110,7 +111,8 @@ export type Goals = Record<string, number>;
 export interface Store {
   mode: "local" | "supabase";
   listProducts(): Promise<Product[]>;
-  saveProduct(input: ProductInput, id?: string): Promise<void>;
+  /** Devolve o id do produto salvo. */
+  saveProduct(input: ProductInput, id?: string): Promise<string>;
   deleteProduct(id: string): Promise<void>;
   listCustomers(): Promise<Customer[]>;
   /** Devolve o id do cliente salvo. */

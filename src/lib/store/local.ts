@@ -46,9 +46,11 @@ export const localStore: Store = {
   },
   async saveProduct(input, pid) {
     const d = load();
+    const saved = pid ?? id();
     if (pid) d.products = d.products.map((p) => (p.id === pid ? { ...p, ...input } : p));
-    else d.products.push({ ...input, id: id(), createdAt: now() });
+    else d.products.push({ ...input, id: saved, createdAt: now() });
     save(d);
+    return saved;
   },
   async deleteProduct(pid) {
     const d = load();
@@ -91,6 +93,10 @@ export const localStore: Store = {
   async createSale(input: NewSale) {
     const d = load();
     const items = input.items.map((it) => {
+      if (!it.productId) {
+        // Item avulso: vende sem cadastro e não mexe no estoque.
+        return { productId: null, productName: it.productName, quantity: it.quantity, unitPrice: it.unitPrice, unitCost: 0 };
+      }
       const p = d.products.find((x) => x.id === it.productId);
       if (!p) throw new Error("Produto não encontrado");
       p.stock -= it.quantity;

@@ -111,6 +111,8 @@ create policy "own cash_closings" on cash_closings for all
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Registra uma venda e baixa o estoque numa única operação.
+-- Item sem product_id é avulso: vendido sem cadastro, com o nome que veio
+-- em product_name, e não mexe no estoque.
 create or replace function create_sale(
   p_customer_id uuid,
   p_payment text,
@@ -145,6 +147,22 @@ begin
   returning id into v_sale_id;
 
   for v_item in select * from jsonb_array_elements(p_items) loop
+    if nullif(v_item->>'product_id', '') is null then
+      if coalesce(trim(v_item->>'product_name'), '') = '' then
+        raise exception 'Item sem nome';
+      end if;
+      insert into sale_items (sale_id, product_id, product_name, quantity, unit_price, unit_cost)
+      values (
+        v_sale_id,
+        null,
+        trim(v_item->>'product_name'),
+        (v_item->>'quantity')::int,
+        (v_item->>'unit_price')::numeric,
+        0
+      );
+      continue;
+    end if;
+
     select * into v_product from products
       where id = (v_item->>'product_id')::uuid and user_id = auth.uid()
       for update;
