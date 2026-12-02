@@ -9,7 +9,7 @@ Controle de vendas, produtos e clientes. É um site que pode ser instalado na te
 - **Produtos:** preço, custo (com a margem calculada) e estoque.
 - **Clientes:** cadastro e histórico de compras.
 - **Relatórios:** faturamento, lucro estimado, ticket médio, faturamento por dia, mais vendidos, divisão por forma de pagamento e exportação em CSV (abre no Excel).
-- **Importar vendas** (Mais > Importar vendas, por enquanto só na conta do dono): traz vendas antigas de uma planilha Excel (.xlsx) ou CSV, com modelo para baixar e prévia antes de salvar. Não mexe no estoque.
+- **Importar vendas** (Mais > Importar vendas, por enquanto só na conta do dono): traz vendas antigas de uma planilha Excel (.xlsx) ou CSV, com modelo para baixar e prévia antes de salvar. Grava o custo de cada item (coluna da planilha, custo do produto cadastrado ou digitado na prévia), para o lucro e as metas ficarem certos. Não mexe no estoque.
 - **Início:** quanto vendeu hoje, comparação com ontem e alerta de estoque baixo.
 
 ## Modo de teste x modo real
