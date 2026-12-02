@@ -53,6 +53,11 @@ const brl = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency"
 const firstName = (n: string) => n.trim().split(/\s+/)[0] || "tudo bem";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// Pagamento na Kiwify, com o e-mail da pessoa já preenchido (o mesmo da conta).
+const ANUAL = "https://pay.kiwify.com.br/n3Nz5e0";
+const SEMESTRAL = "https://pay.kiwify.com.br/10Kdnes";
+const checkout = (url: string, email: string) => `${url}?email=${encodeURIComponent(email)}`;
+
 /** Troca {nome}, {vendas} etc. pelos dados da pessoa. */
 export function fill(text: string, d: Due, link: string) {
   const vars: Record<string, string> = {
@@ -64,6 +69,8 @@ export function fill(text: string, d: Due, link: string) {
     faturamento: brl(d.revenue),
     lucro: brl(d.profit),
     link,
+    link_anual: checkout(ANUAL, d.lead_email),
+    link_semestral: checkout(SEMESTRAL, d.lead_email),
   };
   return text.replace(/\{(\w+)\}/g, (all, k: string) => vars[k.toLowerCase()] ?? all);
 }

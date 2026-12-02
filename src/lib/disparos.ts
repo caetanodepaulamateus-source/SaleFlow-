@@ -169,6 +169,8 @@ export const VARIABLES = [
   ["{faturamento}", "faturamento (como nos Relatórios)"],
   ["{lucro}", "lucro (faturamento menos custo)"],
   ["{link}", "link do app"],
+  ["{link_anual}", "pagamento do plano anual (e-mail já preenchido)"],
+  ["{link_semestral}", "pagamento do plano semestral (e-mail já preenchido)"],
 ] as const;
 
 /* ------------------------------------------------------------------ */
@@ -280,8 +282,8 @@ const SAMPLE_STEPS: Step[] = [
   { id: "s3", day: 23, channel: "email", subject: "Faltam 7 dias do seu teste", body: "Oi, {nome}!\n\nSeu teste grátis acaba em {fim}. Até agora você anotou {vendas} vendas, com {faturamento} de faturamento e {lucro} de lucro.\n\nPara continuar com tudo isso, escolha um plano: {link}", only_no_sales: false, active: true },
   { id: "s4", day: 23, channel: "whatsapp", subject: "", body: "Oi, {nome}! Faltam 7 dias do seu teste do Anotou. Você já anotou {vendas} vendas e {faturamento} de faturamento. Para continuar depois do teste: {link}", only_no_sales: false, active: true },
   { id: "s5", day: 27, channel: "email", subject: "Faltam 3 dias do seu teste", body: "Oi, {nome}!\n\nFaltam 3 dias. Você já anotou {vendas} vendas e teve {lucro} de lucro no Anotou.\n\nAssinando, nada muda: suas vendas, produtos e metas continuam lá. {link}", only_no_sales: false, active: true },
-  { id: "s6", day: 30, channel: "email", subject: "Seu teste acaba hoje", body: "Oi, {nome}!\n\nHoje é o último dia do seu teste grátis. No mês você anotou {vendas} vendas, {faturamento} de faturamento e {lucro} de lucro.\n\nAssine para não parar: {link}", only_no_sales: false, active: true },
-  { id: "s7", day: 30, channel: "whatsapp", subject: "", body: "Oi, {nome}! Hoje é o último dia do seu teste do Anotou. Suas {vendas} vendas ficam guardadas. Para continuar usando: {link}", only_no_sales: false, active: true },
+  { id: "s6", day: 30, channel: "email", subject: "Seu teste acaba hoje: escolha seu plano", body: "Oi, {nome}!\n\nHoje é o último dia do seu teste grátis do Anotou. No mês você anotou {vendas} vendas, {faturamento} de faturamento e {lucro} de lucro.\n\nPara continuar usando, escolha um plano:\n\n• Anual: R$ 478,80 à vista no Pix ou em até 12x no cartão (só R$ 1,31 por dia): {link_anual}\n• Semestral: R$ 299,40 à vista no Pix ou em até 6x no cartão: {link_semestral}\n\nAssinando, nada muda: suas vendas, produtos e metas continuam lá. E você tem 7 dias de garantia.", only_no_sales: false, active: true },
+  { id: "s7", day: 30, channel: "whatsapp", subject: "", body: "Oi, {nome}! Hoje é o último dia do seu teste grátis do Anotou. Você anotou {vendas} vendas e {lucro} de lucro no mês. Para continuar:\n\n• Anual: R$ 478,80 (até 12x) → {link_anual}\n• Semestral: R$ 299,40 (até 6x) → {link_semestral}\n\nSuas vendas ficam guardadas e você tem 7 dias de garantia.", only_no_sales: false, active: true },
   { id: "s8", day: 33, channel: "email", subject: "Suas vendas continuam guardadas", body: "Oi, {nome}!\n\nSeu teste acabou, mas nada foi apagado: suas {vendas} vendas, produtos e clientes continuam no Anotou.\n\nÉ só assinar para voltar de onde parou: {link}", only_no_sales: false, active: true },
   { id: "s9", day: 33, channel: "whatsapp", subject: "", body: "Oi, {nome}! Seu teste do Anotou acabou, mas suas vendas continuam guardadas. Quer continuar? {link}", only_no_sales: false, active: true },
   { id: "s10", day: 40, channel: "whatsapp", subject: "", body: "Oi, {nome}! Passando para saber: o que faltou para você continuar com o Anotou? Sua resposta me ajuda muito.", only_no_sales: false, active: true },

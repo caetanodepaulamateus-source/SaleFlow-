@@ -51,6 +51,18 @@ Já funciona sem fazer nada. Para a venda com item avulso ser gravada de uma vez
       $$);
       ```
    As mensagens só vão para quem marcou no cadastro que aceita receber avisos, e param quando a pessoa assina. Nos e-mails vai um link para sair da lista.
+4. **Testar antes de divulgar** (com um e-mail seu que ainda não tem conta e o seu WhatsApp):
+   1. Crie a conta no app pelo botão "Testar 30 dias grátis", marcando a caixinha de avisos. Ela aparece no app de disparos.
+   2. Para pular para o **dia 30**, rode no SQL Editor (troque o e-mail):
+      ```sql
+      update leads set trial_start = now() - interval '29 days', trial_end = now() + interval '12 hours'
+        where email = 'seu-teste@gmail.com';
+      update subscriptions set current_period_end = now() + interval '12 hours'
+        where email = 'seu-teste@gmail.com';
+      ```
+   3. Espere o próximo envio (até 10 minutos) ou abra no navegador `https://SEU-PROJETO.supabase.co/functions/v1/disparos?key=SUA-DISPAROS_KEY` para mandar na hora. O WhatsApp só sai dentro do horário configurado.
+   4. Para ver a tela de **teste acabado**, troque `+ interval '12 hours'` por `- interval '1 hour'` nas duas linhas e abra o app.
+   5. Para receber de novo: `delete from lead_messages where lead_email = 'seu-teste@gmail.com';`
 
 ## Colocar no ar (Vercel)
 

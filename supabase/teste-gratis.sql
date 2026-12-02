@@ -325,7 +325,7 @@ grant execute on function log_message(text, uuid, text, boolean, text) to servic
 -- ---------------------------------------------------------------------------
 -- 5) Mensagens prontas (só entram se a lista estiver vazia; edite no app de disparos)
 -- ---------------------------------------------------------------------------
--- Variáveis: {nome} {negocio} {dias} {fim} {vendas} {faturamento} {lucro} {link}
+-- Variáveis: {nome} {negocio} {dias} {fim} {vendas} {faturamento} {lucro} {link} {link_anual} {link_semestral}
 insert into message_steps (day, channel, subject, body, only_no_sales)
 select * from (values
   (1, 'email', 'Bem-vindo ao Anotou, {nome}!',
@@ -338,10 +338,24 @@ select * from (values
    E'Oi, {nome}! Faltam 7 dias do seu teste do Anotou. Você já anotou {vendas} vendas e {faturamento} de faturamento. Para continuar depois do teste: {link}', false),
   (27, 'email', 'Faltam 3 dias do seu teste',
    E'Oi, {nome}!\n\nFaltam 3 dias. Você já anotou {vendas} vendas e teve {lucro} de lucro no Anotou.\n\nAssinando, nada muda: suas vendas, produtos e metas continuam lá. {link}', false),
-  (30, 'email', 'Seu teste acaba hoje',
-   E'Oi, {nome}!\n\nHoje é o último dia do seu teste grátis. No mês você anotou {vendas} vendas, {faturamento} de faturamento e {lucro} de lucro.\n\nAssine para não parar: {link}', false),
+  (30, 'email', 'Seu teste acaba hoje: escolha seu plano',
+   E'Oi, {nome}!
+
+Hoje é o último dia do seu teste grátis do Anotou. No mês você anotou {vendas} vendas, {faturamento} de faturamento e {lucro} de lucro.
+
+Para continuar usando, escolha um plano:
+
+• Anual: R$ 478,80 à vista no Pix ou em até 12x no cartão (só R$ 1,31 por dia): {link_anual}
+• Semestral: R$ 299,40 à vista no Pix ou em até 6x no cartão: {link_semestral}
+
+Assinando, nada muda: suas vendas, produtos e metas continuam lá. E você tem 7 dias de garantia.', false),
   (30, 'whatsapp', '',
-   E'Oi, {nome}! Hoje é o último dia do seu teste do Anotou. Suas {vendas} vendas ficam guardadas. Para continuar usando: {link}', false),
+   E'Oi, {nome}! Hoje é o último dia do seu teste grátis do Anotou. Você anotou {vendas} vendas e {lucro} de lucro no mês. Para continuar:
+
+• Anual: R$ 478,80 (até 12x) → {link_anual}
+• Semestral: R$ 299,40 (até 6x) → {link_semestral}
+
+Suas vendas ficam guardadas e você tem 7 dias de garantia.', false),
   (33, 'email', 'Suas vendas continuam guardadas',
    E'Oi, {nome}!\n\nSeu teste acabou, mas nada foi apagado: suas {vendas} vendas, produtos e clientes continuam no Anotou.\n\nÉ só assinar para voltar de onde parou: {link}', false),
   (33, 'whatsapp', '',
