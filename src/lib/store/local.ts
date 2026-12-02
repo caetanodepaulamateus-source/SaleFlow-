@@ -95,7 +95,7 @@ export const localStore: Store = {
     const items = input.items.map((it) => {
       if (!it.productId) {
         // Item avulso: vende sem cadastro e não mexe no estoque.
-        return { productId: null, productName: it.productName, quantity: it.quantity, unitPrice: it.unitPrice, unitCost: 0 };
+        return { productId: null, productName: it.productName, quantity: it.quantity, unitPrice: it.unitPrice, unitCost: it.unitCost ?? 0 };
       }
       const p = d.products.find((x) => x.id === it.productId);
       if (!p) throw new Error("Produto não encontrado");

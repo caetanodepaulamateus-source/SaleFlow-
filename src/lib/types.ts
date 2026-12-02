@@ -71,8 +71,11 @@ export type NewSale = {
   customerId: string | null;
   payment: Payment;
   discount: number;
-  /** productId null: item avulso, vendido sem estar cadastrado (não mexe no estoque). */
-  items: { productId: string | null; productName: string; quantity: number; unitPrice: number }[];
+  /**
+   * productId null: item avulso, vendido sem estar cadastrado (não mexe no estoque).
+   * unitCost só vale para o item avulso; o cadastrado usa o custo do produto.
+   */
+  items: { productId: string | null; productName: string; quantity: number; unitPrice: number; unitCost?: number }[];
   /** Só no fiado: dia combinado para pagar. */
   dueDate?: string | null;
 };

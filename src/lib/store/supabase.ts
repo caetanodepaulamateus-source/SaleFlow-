@@ -108,11 +108,25 @@ export function supabaseStore(db: SupabaseClient): Store {
           product_name: i.productName,
           quantity: i.quantity,
           unit_price: i.unitPrice,
+          unit_cost: i.productId ? undefined : (i.unitCost ?? 0),
         })),
       });
       if (res.error && /sales_payment_check/.test(res.error.message)) throw new Error(FIADO_HELP);
       let id: string;
-      if (!res.error) id = res.data as string;
+      if (!res.error) {
+        id = res.data as string;
+        // Se o banco ainda tem a versão da função que grava custo 0 no item avulso, corrige aqui.
+        for (const i of s.items) {
+          if (i.productId || !i.unitCost) continue;
+          await db
+            .from("sale_items")
+            .update({ unit_cost: i.unitCost })
+            .eq("sale_id", id)
+            .is("product_id", null)
+            .eq("product_name", i.productName.trim())
+            .eq("unit_cost", 0);
+        }
+      }
       // Banco ainda com a função antiga (sem item avulso): grava a venda direto nas tabelas.
       else if (s.items.some((i) => !i.productId)) id = await createSaleDirect(db, s);
       else throw new Error(res.error.message);
@@ -274,7 +288,7 @@ async function createSaleDirect(db: SupabaseClient, s: NewSale): Promise<string>
         product_name: p ? p.name : i.productName,
         quantity: i.quantity,
         unit_price: i.unitPrice,
-        unit_cost: p ? Number(p.cost) : 0,
+        unit_cost: p ? Number(p.cost) : (i.unitCost ?? 0),
       };
     }),
   );

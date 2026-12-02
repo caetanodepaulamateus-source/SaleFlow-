@@ -12,10 +12,10 @@ import { ReceiptSheet } from "@/components/receipt";
 import { formatPhone } from "@/lib/receipt";
 
 /** Um item do carrinho. productId null: vendido sem cadastro (avulso). */
-type Line = { key: string; productId: string | null; name: string; price: number; quantity: number };
+type Line = { key: string; productId: string | null; name: string; price: number; cost: number; quantity: number };
 
 /** O que veio do painel "sem cadastro": item avulso ou produto recém-cadastrado. */
-type Extra = { productId: string | null; name: string; price: number; quantity: number };
+type Extra = { productId: string | null; name: string; price: number; cost: number; quantity: number };
 
 export default function Vender() {
   const { data, error, reload } = useLoad(
@@ -42,7 +42,7 @@ export default function Vender() {
       const found = c.find((l) => l.productId === product.id);
       return found
         ? c.map((l) => (l === found ? { ...l, quantity: l.quantity + 1 } : l))
-        : [...c, { key: product.id, productId: product.id, name: product.name, price: product.price, quantity: 1 }];
+        : [...c, { key: product.id, productId: product.id, name: product.name, price: product.price, cost: product.cost, quantity: 1 }];
     });
 
   function addExtra(item: Extra) {
@@ -248,7 +248,13 @@ function Checkout({
         customerId: customerId || null,
         payment,
         discount,
-        items: cart.map((l) => ({ productId: l.productId, productName: l.name, quantity: l.quantity, unitPrice: l.price })),
+        items: cart.map((l) => ({
+          productId: l.productId,
+          productName: l.name,
+          quantity: l.quantity,
+          unitPrice: l.price,
+          unitCost: l.cost,
+        })),
         dueDate: payment === "fiado" ? dueDate || null : null,
       });
       setDiscountText("");
@@ -375,6 +381,7 @@ function ExtraSheet({
   const [error, setError] = useState<string | null>(null);
 
   const price = parseMoney(priceText);
+  const cost = parseMoney(costText);
   const quantity = Math.max(1, parseInt(qtyText) || 1);
   const ok = name.trim() !== "" && price > 0;
 
@@ -387,9 +394,9 @@ function ExtraSheet({
       if (save) {
         // O estoque informado é o que sobra depois desta venda.
         const left = Math.max(0, parseInt(leftText) || 0);
-        productId = await store.saveProduct({ name: name.trim(), price, cost: parseMoney(costText), stock: left + quantity });
+        productId = await store.saveProduct({ name: name.trim(), price, cost, stock: left + quantity });
       }
-      onAdd({ productId, name: name.trim(), price, quantity });
+      onAdd({ productId, name: name.trim(), price, cost, quantity });
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -414,7 +421,7 @@ function ExtraSheet({
             autoFocus={!initialName}
           />
         </Field>
-        <div className="grid grid-cols-[1fr_110px] gap-3">
+        <div className="grid grid-cols-[1fr_1fr_90px] gap-3">
           <Field label="Valor (R$)">
             <Input
               inputMode="decimal"
@@ -424,10 +431,24 @@ function ExtraSheet({
               autoFocus={!!initialName}
             />
           </Field>
-          <Field label="Quantidade">
+          <Field label="Custo (R$)">
+            <Input inputMode="decimal" placeholder="0,00" value={costText} onChange={(e) => setCostText(e.target.value)} />
+          </Field>
+          <Field label="Qtd.">
             <Input inputMode="numeric" value={qtyText} onChange={(e) => setQtyText(e.target.value.replace(/\D/g, ""))} />
           </Field>
         </div>
+        {price > 0 && (
+          <p className={`-mt-2 text-sm ${cost > 0 ? "text-muted" : "text-brick"}`}>
+            {cost > 0 ? (
+              <>
+                Lucro neste item: <b className="num">{money((price - cost) * quantity)}</b>
+              </>
+            ) : (
+              "Sem o custo, o lucro do relatório conta o valor inteiro como lucro."
+            )}
+          </p>
+        )}
 
         <label className="flex cursor-pointer items-start gap-3 rounded-box border border-line bg-card p-3">
           <input
@@ -444,9 +465,6 @@ function ExtraSheet({
 
         {save && (
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Custo (opcional)">
-              <Input inputMode="decimal" placeholder="0,00" value={costText} onChange={(e) => setCostText(e.target.value)} />
-            </Field>
             <Field label="Sobram no estoque" hint="Depois desta venda. Opcional.">
               <Input inputMode="numeric" placeholder="0" value={leftText} onChange={(e) => setLeftText(e.target.value.replace(/\D/g, ""))} />
             </Field>
