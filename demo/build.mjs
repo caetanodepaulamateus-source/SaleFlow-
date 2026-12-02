@@ -2,6 +2,7 @@
 // Uso: npm run demo
 // Com NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY no ambiente, sai a
 // versão de verdade (com login). OUT_DIR muda a pasta de saída.
+// APP=disparos gera o app de disparos (leads do teste grátis) em vez do Anotou.
 import { build } from "esbuild";
 import { execSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,10 +13,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(root, process.env.OUT_DIR || "demo/dist");
 const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const isDisparos = process.env.APP === "disparos";
 mkdirSync(out, { recursive: true });
 
 const js = await build({
-  entryPoints: [path.join(root, "demo/main.tsx")],
+  entryPoints: [path.join(root, isDisparos ? "demo/disparos.tsx" : "demo/main.tsx")],
   bundle: true,
   minify: !process.env.DEBUG,
   sourcemap: process.env.DEBUG ? "inline" : false,
@@ -48,7 +50,7 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Anotou</title>
+<title>${isDisparos ? "Anotou Disparos" : "Anotou"}</title>
 <meta name="theme-color" content="#17402f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -74,13 +76,13 @@ writeFileSync(path.join(out, "index.html"), html);
 for (const f of ["icon-192.png", "icon-512.png", "apple-touch-icon.png"]) {
   copyFileSync(path.join(root, "public", f), path.join(out, f));
 }
-const appName = sbUrl ? "Anotou" : "Anotou (exemplo)";
+const appName = isDisparos ? "Anotou Disparos" : sbUrl ? "Anotou" : "Anotou (exemplo)";
 writeFileSync(
   path.join(out, "manifest.webmanifest"),
   JSON.stringify(
     {
       name: appName,
-      short_name: "Anotou",
+      short_name: isDisparos ? "Disparos" : "Anotou",
       description: "Controle de vendas, produtos e clientes.",
       start_url: "./",
       scope: "./",

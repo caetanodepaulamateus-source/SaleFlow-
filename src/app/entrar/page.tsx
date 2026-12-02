@@ -6,7 +6,7 @@ import { useAuth } from "@/components/auth";
 import { AuthShell, fieldClass, Label, Notice, PasswordInput, SubmitButton, translate } from "@/components/auth-ui";
 import { supabase } from "@/lib/supabase";
 import { formatPhone } from "@/lib/receipt";
-import { forgetPurchase, readPurchase } from "@/lib/purchase";
+import { forgetPurchase, readPurchase, wantsTrial } from "@/lib/purchase";
 import { CHECKOUT, withEmail } from "@/components/paywall";
 
 type Mode = "entrar" | "criar" | "esqueci";
@@ -41,6 +41,7 @@ export default function EntrarPage() {
   const [password, setPassword] = useState("");
   const [business, setBusiness] = useState("");
   const [segment, setSegment] = useState("");
+  const [consent, setConsent] = useState(false);
   /** Veio da Kiwify depois de pagar. "buscando": esperando o aviso da compra chegar. */
   const [purchase, setPurchase] = useState<null | "buscando" | "achou" | "sem-email">(null);
 
@@ -52,7 +53,11 @@ export default function EntrarPage() {
   // com o e-mail da compra preenchido e travado.
   useEffect(() => {
     const p = readPurchase();
-    if (!p) return;
+    // Veio do botão "Testar 30 dias grátis" da página de vendas: abre em "Criar conta".
+    if (!p) {
+      if (wantsTrial()) queueMicrotask(() => setMode("criar"));
+      return;
+    }
     let stop = false;
     const found = (mail: string) => {
       setEmail(mail);
@@ -117,6 +122,7 @@ export default function EntrarPage() {
     setError(null);
     setNoPurchase(null);
     if (password.length < 6) return setError("A senha precisa ter pelo menos 6 caracteres.");
+    if (phone.replace(/\D/g, "").length < 10) return setError("Coloque seu WhatsApp com DDD.");
     // A checagem de compra fica só no banco (trava no cadastro), para ninguém
     // conseguir consultar quais e-mails compraram. Quem não comprou vê o aviso no signUp.
     setStep(2);
@@ -125,6 +131,7 @@ export default function EntrarPage() {
   async function signup(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase) return;
+    if (!consent) return setError("Para criar a conta, marque que você aceita os termos e os avisos da sua conta.");
     setBusy(true);
     setError(null);
     const { data, error } = await supabase.auth.signUp({
@@ -132,7 +139,7 @@ export default function EntrarPage() {
       password,
       options: {
         emailRedirectTo: backUrl(),
-        data: { name: name.trim(), phone: phone.replace(/\D/g, ""), business_name: business.trim(), segment },
+        data: { name: name.trim(), phone: phone.replace(/\D/g, ""), business_name: business.trim(), segment, consent },
       },
     });
     setBusy(false);
@@ -162,7 +169,7 @@ export default function EntrarPage() {
     mode === "criar" && purchase
       ? "Compra confirmada! Agora é só criar sua senha."
       : mode === "criar"
-        ? "Já comprou? Crie sua conta com o e-mail da compra."
+        ? "Teste grátis por 30 dias, com tudo liberado. Sem cartão."
         : mode === "esqueci" ? "Vamos criar uma senha nova." : "Entre para registrar suas vendas de hoje.";
   const st = strength(password);
 
@@ -246,6 +253,7 @@ export default function EntrarPage() {
                 <Label>WhatsApp</Label>
                 <input
                   className={fieldClass}
+                  required
                   inputMode="tel"
                   autoComplete="tel"
                   placeholder="(11) 91234-5678"
@@ -271,9 +279,13 @@ export default function EntrarPage() {
                   </span>
                 ) : purchase === "buscando" ? (
                   <span className="mt-1.5 block text-[13px] text-muted">Só um instante, estamos achando sua compra.</span>
-                ) : (
+                ) : purchase ? (
                   <span className="mt-2 block rounded-[8px] bg-lime/40 px-3 py-2 text-[13.5px] text-green">
                     Use o <b>mesmo e-mail</b> que você usou para pagar. Se for diferente, não dá para criar a conta.
+                  </span>
+                ) : (
+                  <span className="mt-1.5 block text-[13px] text-muted">
+                    Já pagou? Use o mesmo e-mail da compra. Se não, seus 30 dias grátis começam hoje.
                   </span>
                 )}
               </label>
@@ -328,11 +340,20 @@ export default function EntrarPage() {
                   ))}
                 </div>
               </div>
-              <SubmitButton busy={busy}>Criar minha conta</SubmitButton>
+              <label className="flex items-start gap-2.5 rounded-[10px] border-[1.5px] border-line bg-white p-3 text-[13.5px] text-ink/85">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[#17402f]"
+                />
+                <span>Aceito os termos de uso e receber avisos sobre minha conta e meu teste por WhatsApp e e-mail.</span>
+              </label>
+              <SubmitButton busy={busy}>{purchase ? "Criar minha conta" : "Começar meus 30 dias grátis"}</SubmitButton>
               <button type="button" onClick={() => setStep(1)} className="w-full text-center text-sm font-semibold text-green">
                 Voltar
               </button>
-              <p className="text-center text-[12.5px] text-muted">Ao criar a conta você aceita os termos de uso.</p>
+              <p className="text-center text-[12.5px] text-muted">Pode parar de receber quando quiser.</p>
             </form>
           )}
         </>
