@@ -6,17 +6,20 @@ import { Button, ErrorNote, PageHeader } from "@/components/ui";
 import { IconUpload } from "@/components/icons";
 import { useIsAdmin } from "@/components/use-admin";
 import { money } from "@/lib/format";
-import { norm, parseSales, readTable, templateCsv, type ParsedSale } from "@/lib/import-sales";
+import { norm, parseNumber, parseSales, readTable, templateCsv, type ParsedSale } from "@/lib/import-sales";
 import { saveFile } from "@/lib/save-file";
 import { store } from "@/lib/store";
 import { PAYMENT_LABEL, type Customer, type ImportedSale, type Payment, type Product, type Sale } from "@/lib/types";
 
 type Row = ParsedSale & {
   /** Itens com preço resolvido (da planilha ou do cadastro). */
-  priced: { productId: string | null; productName: string; quantity: number; unitPrice: number; unitCost: number }[];
+  /** unitCost null: nem a planilha nem o cadastro dizem o custo (pergunta na tela). */
+  priced: { productId: string | null; productName: string; quantity: number; unitPrice: number; unitCost: number | null }[];
   total: number;
   /** Produtos que não estão no cadastro. */
   unknown: string[];
+  /** Produtos desta venda sem custo conhecido. */
+  needCost: string[];
   duplicate: boolean;
   ok: boolean;
 };
@@ -91,9 +94,21 @@ function ImportarTela() {
 
   const chosen = useMemo(() => (loaded ? loaded.rows.filter((r) => r.ok && !skip.has(r.line)) : []), [loaded, skip]);
   const chosenTotal = chosen.reduce((t, r) => t + r.total, 0);
+  const [costs, setCosts] = useState<Record<string, string>>({});
+  // Produtos das vendas marcadas que ainda estão sem custo.
+  const needCost = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const r of chosen) for (const n of r.needCost) if (!names.has(norm(n))) names.set(norm(n), n);
+    return [...names.values()];
+  }, [chosen]);
+  const costOf = (name: string) => {
+    const t = (costs[norm(name)] ?? "").trim();
+    return t ? parseNumber(t) : null;
+  };
+  const missingCost = needCost.filter((n) => costOf(n) === null || costOf(n)! < 0);
 
   async function run() {
-    if (!loaded || !chosen.length) return;
+    if (!loaded || !chosen.length || missingCost.length) return;
     setBusy(true);
     setError(null);
     try {
@@ -110,7 +125,7 @@ function ImportarTela() {
         customerId: r.customer ? byName.get(norm(r.customer)) ?? null : null,
         payment: r.payment ?? fallback,
         discount: r.discount,
-        items: r.priced,
+        items: r.priced.map((i) => ({ ...i, unitCost: i.unitCost ?? costOf(i.productName) ?? 0 })),
       }));
       await store.importSales(list);
       setDone({ count: list.length, total: chosenTotal });
@@ -165,6 +180,10 @@ function ImportarTela() {
           fallback={fallback}
           setFallback={setFallback}
           chosenCount={chosen.length}
+          needCost={needCost}
+          missingCost={missingCost.length}
+          costs={costs}
+          setCost={(name, v) => setCosts((c) => ({ ...c, [norm(name)]: v }))}
           chosenTotal={chosenTotal}
           busy={busy}
           onRun={run}
@@ -208,7 +227,11 @@ function Start({ busy, onPick, onTemplate }: { busy: boolean; onPick: () => void
         <ul className="list-disc space-y-1 pl-5">
           <li>
             Na primeira linha, o nome das colunas: <b>Data</b>, <b>Produto</b>, <b>Quantidade</b>, <b>Valor unitário</b>,{" "}
-            <b>Pagamento</b> e <b>Cliente</b>. Só a Data e o valor (ou o produto) são obrigatórios.
+            <b>Custo unitário</b>, <b>Pagamento</b> e <b>Cliente</b>. Só a Data e o valor (ou o produto) são obrigatórios.
+          </li>
+          <li>
+            O custo serve para o lucro e as metas ficarem certos. Sem a coluna, o app usa o custo do produto cadastrado e, se não tiver,
+            pergunta antes de importar.
           </li>
           <li>Uma venda por linha. Se não tiver hora, a venda entra ao meio-dia.</li>
           <li>Planilha baixada de outro sistema também serve: o app procura as colunas pelo nome.</li>
@@ -228,6 +251,10 @@ function Preview({
   setFallback,
   chosenCount,
   chosenTotal,
+  needCost,
+  missingCost,
+  costs,
+  setCost,
   busy,
   onRun,
   onOther,
@@ -239,6 +266,10 @@ function Preview({
   setFallback: (p: Payment) => void;
   chosenCount: number;
   chosenTotal: number;
+  needCost: string[];
+  missingCost: number;
+  costs: Record<string, string>;
+  setCost: (name: string, value: string) => void;
   busy: boolean;
   onRun: () => void;
   onOther: () => void;
@@ -286,8 +317,38 @@ function Preview({
         {unknown.length > 0 && (
           <Note tone="muted">
             {unknown.length === 1 ? "1 produto não está" : `${unknown.length} produtos não estão`} no seu cadastro ({unknown.slice(0, 4).join(", ")}
-            {unknown.length > 4 ? "…" : ""}). Eles entram com o nome da planilha, mas sem custo, então o lucro deles não é calculado.
+            {unknown.length > 4 ? "…" : ""}). Eles entram com o nome da planilha.
           </Note>
+        )}
+        {needCost.length > 0 && (
+          <div className="rounded-box border-2 border-amber/50 bg-card p-3">
+            <p className="font-semibold text-ink">Quanto custou cada unidade?</p>
+            <p className="mb-3 text-muted">
+              A planilha não diz o custo destes produtos. Preencha para o lucro e as metas ficarem certos (se não teve custo, coloque 0).
+            </p>
+            <div className="space-y-2">
+              {needCost.map((name) => {
+                const v = costs[norm(name)] ?? "";
+                return (
+                  <label key={name} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 flex-1 truncate">{name}</span>
+                    <span className="flex items-center gap-1">
+                      <span className="text-muted">R$</span>
+                      <input
+                        inputMode="decimal"
+                        placeholder="0,00"
+                        value={v}
+                        onChange={(e) => setCost(name, e.target.value)}
+                        className={`h-10 w-28 rounded-box border bg-paper px-2 text-right text-[16px] outline-none focus:border-ink ${v.trim() ? "border-line" : "border-amber"}`}
+                        aria-label={`Custo de ${name}`}
+                      />
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-xs text-muted">Dica: coloque uma coluna &quot;Custo unitário&quot; na planilha e o app já pega sozinho.</p>
+          </div>
         )}
         {noPayment && (
           <label className="flex flex-wrap items-center gap-2 rounded-box border border-line bg-card px-3 py-2">
@@ -345,8 +406,12 @@ function Preview({
 
       <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2">
-          <Button variant="primary" disabled={busy || !chosenCount} onClick={onRun} className="flex-1 md:flex-none">
-            {busy ? "Importando…" : `Importar ${chosenCount} ${chosenCount === 1 ? "venda" : "vendas"} · ${money(chosenTotal)}`}
+          <Button variant="primary" disabled={busy || !chosenCount || missingCost > 0} onClick={onRun} className="flex-1 md:flex-none">
+            {busy
+              ? "Importando…"
+              : missingCost > 0
+                ? `Falta o custo de ${missingCost} ${missingCost === 1 ? "produto" : "produtos"}`
+                : `Importar ${chosenCount} ${chosenCount === 1 ? "venda" : "vendas"} · ${money(chosenTotal)}`}
           </Button>
           <Button variant="ghost" disabled={busy} onClick={onOther}>
             Outro arquivo
@@ -372,17 +437,21 @@ function buildRows(sales: ParsedSale[], products: Product[]): Row[] {
   return sales.map((s) => {
     const problems = [...s.problems];
     const unknown: string[] = [];
+    const needCost: string[] = [];
     const priced = s.items.map((i) => {
       const p = byName.get(norm(i.productName));
       if (!p && i.productName !== "Venda") unknown.push(i.productName);
       const unitPrice = i.unitPrice ?? p?.price ?? null;
       if (unitPrice === null) problems.push(`sem valor para "${i.productName}"`);
+      // Custo: o da planilha (custo da época) vem primeiro; depois o do cadastro.
+      const unitCost = i.unitCost ?? (p && p.cost > 0 ? p.cost : null);
+      if (unitCost === null) needCost.push(p?.name ?? i.productName);
       return {
         productId: p?.id ?? null,
         productName: p?.name ?? i.productName,
         quantity: i.quantity,
         unitPrice: unitPrice ?? 0,
-        unitCost: p?.cost ?? 0,
+        unitCost,
       };
     });
     const subtotal = priced.reduce((t, i) => t + i.quantity * i.unitPrice, 0);
@@ -396,6 +465,7 @@ function buildRows(sales: ParsedSale[], products: Product[]): Row[] {
       priced,
       total: Math.round((subtotal - discount) * 100) / 100,
       unknown: ok ? unknown : [],
+      needCost: ok ? needCost : [],
       duplicate: false,
       ok,
     };

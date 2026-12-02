@@ -6,7 +6,13 @@ import { PAYMENT_LABEL, type Payment } from "./types";
  * Não usa nenhuma biblioteca: o .xlsx é um zip de XML e o navegador sabe abrir.
  */
 
-export type ParsedItem = { productName: string; quantity: number; unitPrice: number | null };
+export type ParsedItem = {
+  productName: string;
+  quantity: number;
+  unitPrice: number | null;
+  /** Custo de uma unidade, quando a planilha informa. */
+  unitCost: number | null;
+};
 
 export type ParsedSale = {
   /** Linha da planilha (para mostrar ao usuário). */
@@ -194,7 +200,7 @@ export const norm = (s: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-type Field = "date" | "time" | "product" | "qty" | "unit" | "total" | "saleTotal" | "discount" | "payment" | "customer" | "status";
+type Field = "date" | "time" | "product" | "qty" | "unit" | "cost" | "total" | "saleTotal" | "discount" | "payment" | "customer" | "status";
 
 const HEADERS: Record<Field, string[]> = {
   date: ["data", "dia", "data da venda", "data venda", "data hora", "data e hora", "date", "data do pedido", "data da compra"],
@@ -202,6 +208,7 @@ const HEADERS: Record<Field, string[]> = {
   product: ["produto", "produtos", "item", "itens", "descricao", "descricao do produto", "nome do produto", "servico", "produto servico", "mercadoria"],
   qty: ["quantidade", "qtd", "qtde", "quant", "qt", "qtd vendida", "unidades"],
   unit: ["valor unitario", "preco unitario", "preco", "valor", "unitario", "vl unitario", "preco de venda", "valor unit"],
+  cost: ["custo", "custo unitario", "preco de custo", "valor de custo", "custo unit", "vl custo", "custo do produto"],
   total: ["total", "valor total", "total item", "subtotal", "vl total", "valor da venda", "total da venda", "valor vendido"],
   saleTotal: ["total venda"],
   discount: ["desconto", "desconto venda", "descontos"],
@@ -357,7 +364,8 @@ export function parseSales(rows: string[][], now = new Date()): ParseResult {
 
     const key = cols.saleTotal !== undefined ? [dateText, get(r, "time"), customer, paymentRaw, get(r, "saleTotal")].join("|") : "";
     const prev = sales[sales.length - 1];
-    const item: ParsedItem = { productName: productName || "Venda", quantity, unitPrice };
+    const unitCost = parseNumber(get(r, "cost"));
+    const item: ParsedItem = { productName: productName || "Venda", quantity, unitPrice, unitCost };
     if (key && key === groupKey && prev) {
       prev.items.push(item);
       checkItem(prev, item);
@@ -390,23 +398,24 @@ export function parseSales(rows: string[][], now = new Date()): ParseResult {
 function checkItem(sale: ParsedSale, item: ParsedItem) {
   if (!Number.isInteger(item.quantity) || item.quantity <= 0) sale.problems.push(`quantidade "${item.quantity}" inválida`);
   if (item.unitPrice !== null && item.unitPrice < 0) sale.problems.push("valor negativo");
+  if (item.unitCost !== null && item.unitCost < 0) sale.problems.push("custo negativo");
 }
 
 /* ------------------------------------------------------------ modelo */
 
-export function templateCsv(products: { name: string; price: number }[], now = new Date()): string {
+export function templateCsv(products: { name: string; price: number; cost: number }[], now = new Date()): string {
   const day = (back: number, h: string) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
     return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()} ${h}`;
   };
   const brl = (v: number) => v.toFixed(2).replace(".", ",");
-  const p1 = products[0] ?? { name: "Bolo de pote", price: 12 };
-  const p2 = products[1] ?? { name: "Brigadeiro", price: 3.5 };
+  const p1 = products[0] ?? { name: "Bolo de pote", price: 12, cost: 5 };
+  const p2 = products[1] ?? { name: "Brigadeiro", price: 3.5, cost: 1.2 };
   const rows = [
-    ["Data", "Produto", "Quantidade", "Valor unitário", "Pagamento", "Cliente"],
-    [day(2, "10:30"), p1.name, "2", brl(p1.price), "Pix", "Ana Souza"],
-    [day(2, "15:00"), p2.name, "5", brl(p2.price), "Dinheiro", ""],
-    [day(1, "09:15"), p1.name, "1", brl(p1.price), "Crédito", ""],
+    ["Data", "Produto", "Quantidade", "Valor unitário", "Custo unitário", "Pagamento", "Cliente"],
+    [day(2, "10:30"), p1.name, "2", brl(p1.price), brl(p1.cost), "Pix", "Ana Souza"],
+    [day(2, "15:00"), p2.name, "5", brl(p2.price), brl(p2.cost), "Dinheiro", ""],
+    [day(1, "09:15"), p1.name, "1", brl(p1.price), brl(p1.cost), "Crédito", ""],
   ];
   // Ponto e vírgula + BOM: abre certinho no Excel em português.
   return "\uFEFF" + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(";")).join("\r\n") + "\r\n";
