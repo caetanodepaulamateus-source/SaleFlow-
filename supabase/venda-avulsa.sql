@@ -5,7 +5,7 @@
 
 -- Registra uma venda e baixa o estoque numa única operação.
 -- Item sem product_id é avulso: vendido sem cadastro, com o nome que veio
--- em product_name, e não mexe no estoque.
+-- em product_name e o custo em unit_cost, e não mexe no estoque.
 create or replace function create_sale(
   p_customer_id uuid,
   p_payment text,
@@ -51,7 +51,7 @@ begin
         trim(v_item->>'product_name'),
         (v_item->>'quantity')::int,
         (v_item->>'unit_price')::numeric,
-        0
+        coalesce(nullif(v_item->>'unit_cost', '')::numeric, 0)
       );
       continue;
     end if;
