@@ -52,3 +52,6 @@ export const IconCash = (p: P) => (
 export const IconFiado = (p: P) => (
   <svg {...base} {...p}><path d="M4 4h12v16H4z" /><path d="M7 8h6M7 12h6M7 16h3" /><circle cx="18" cy="16" r="3.2" /><path d="M18 14.8v2.4" /></svg>
 );
+export const IconUpload = (p: P) => (
+  <svg {...base} {...p}><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" /><path d="M4 14v5.5h16V14" /></svg>
+);

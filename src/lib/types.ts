@@ -76,6 +76,15 @@ export type NewSale = {
   dueDate?: string | null;
 };
 
+/** Venda que já aconteceu, vinda de uma planilha. Não mexe no estoque. */
+export type ImportedSale = {
+  createdAt: string;
+  customerId: string | null;
+  payment: Payment;
+  discount: number;
+  items: SaleItem[];
+};
+
 export type Settings = { businessName: string };
 
 /** Fechamento do caixa de um dia. */
@@ -124,6 +133,8 @@ export interface Store {
   setFiadoPaid(id: string, method: PaidMethod | null): Promise<void>;
   getSettings(): Promise<Settings>;
   saveSettings(s: Settings): Promise<void>;
+  /** Grava vendas antigas (importadas de planilha) sem mexer no estoque. */
+  importSales(sales: ImportedSale[]): Promise<void>;
 }
 
 /** "30/12" a partir de "2026-12-30". */

@@ -2,7 +2,7 @@
  * Base para as imagens que o app manda pelo WhatsApp (comprovante,
  * relatório, fechamento de caixa): um cartão branco com faixa
  * verde em cima, sobre fundo de papel, com borda serrilhada embaixo e
- * a marca do SaleFlow no rodapé.
+ * a marca do Anotou no rodapé.
  */
 
 import { ARROW_PATH, S_PATH } from "@/components/brand";
@@ -156,7 +156,7 @@ export async function cardImage(draw: (p: Pen) => void, width = 400): Promise<Bl
   ctx.save();
   ctx.font = `700 11px ${mono}`;
   ctx.letterSpacing = "2px";
-  const label = "SALEFLOW";
+  const label = "ANOTOU";
   const lw = ctx.measureText(label).width;
   const m = 16;
   const x0 = (W - (m + 6 + lw)) / 2;

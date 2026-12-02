@@ -21,6 +21,7 @@ import {
   IconTarget,
 } from "@/components/icons";
 import { store } from "@/lib/store";
+import { rememberPurchase } from "@/lib/purchase";
 
 const NAV = [
   { href: "/", label: "Início", icon: IconHome },
@@ -44,7 +45,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { access, check } = useAccess(ready && !!user);
 
   useEffect(() => {
-    if (needsLogin) router.replace("/entrar");
+    if (!needsLogin) return;
+    rememberPurchase();
+    router.replace("/entrar");
   }, [needsLogin, router]);
 
   if (!ready || needsLogin || (user && access === "checking")) {

@@ -8,6 +8,8 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data;
 }
 
+const round = (v: number) => Math.round(v * 100) / 100;
+
 const rows = (res: { data: any[] | null; error: { message: string } | null }) => check(res) ?? [];
 
 const toProduct = (r: any): Product => ({
@@ -193,6 +195,42 @@ export function supabaseStore(db: SupabaseClient): Store {
       check(
         await db.from("profiles").upsert({ user_id: data.user?.id, business_name: s.businessName }),
       );
+    },
+
+    async importSales(list) {
+      // Em lotes, para não estourar o tamanho de uma requisição.
+      for (let k = 0; k < list.length; k += 200) {
+        const batch = list.slice(k, k + 200);
+        const saleRows = batch.map((s) => {
+          const subtotal = round(s.items.reduce((t, i) => t + i.quantity * i.unitPrice, 0));
+          const discount = round(Math.min(Math.max(s.discount, 0), subtotal));
+          return {
+            customer_id: s.customerId,
+            payment: s.payment,
+            subtotal,
+            discount,
+            total: round(subtotal - discount),
+            created_at: s.createdAt,
+          };
+        });
+        const ids = (check(await db.from("sales").insert(saleRows).select("id")) as any[]).map((r) => r.id as string);
+        const itemRows = batch.flatMap((s, n) =>
+          s.items.map((i) => ({
+            sale_id: ids[n],
+            product_id: i.productId,
+            product_name: i.productName,
+            quantity: i.quantity,
+            unit_price: i.unitPrice,
+            unit_cost: i.unitCost,
+          })),
+        );
+        const res = await db.from("sale_items").insert(itemRows);
+        if (res.error) {
+          // Não deixa venda sem itens para trás.
+          await db.from("sales").delete().in("id", ids);
+          throw new Error(res.error.message);
+        }
+      }
     },
   };
 }

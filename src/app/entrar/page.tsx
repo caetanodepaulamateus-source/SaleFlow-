@@ -6,6 +6,8 @@ import { useAuth } from "@/components/auth";
 import { AuthShell, fieldClass, Label, Notice, PasswordInput, SubmitButton, translate } from "@/components/auth-ui";
 import { supabase } from "@/lib/supabase";
 import { formatPhone } from "@/lib/receipt";
+import { forgetPurchase, readPurchase } from "@/lib/purchase";
+import { CHECKOUT, withEmail } from "@/components/paywall";
 
 type Mode = "entrar" | "criar" | "esqueci";
 
@@ -39,16 +41,54 @@ export default function EntrarPage() {
   const [password, setPassword] = useState("");
   const [business, setBusiness] = useState("");
   const [segment, setSegment] = useState("");
+  /** Veio da Kiwify depois de pagar. "buscando": esperando o aviso da compra chegar. */
+  const [purchase, setPurchase] = useState<null | "buscando" | "achou" | "sem-email">(null);
 
   useEffect(() => {
     if (!supabase || (ready && user)) router.replace("/");
   }, [ready, user, router]);
+
+  // Depois de pagar, a Kiwify abre o app com o pedido no link: já abre em "Criar conta"
+  // com o e-mail da compra preenchido e travado.
+  useEffect(() => {
+    const p = readPurchase();
+    if (!p) return;
+    let stop = false;
+    const found = (mail: string) => {
+      setEmail(mail);
+      setPurchase("achou");
+    };
+    queueMicrotask(() => {
+      setMode("criar");
+      if (p.email) return found(p.email);
+      if (!p.order || !supabase) return setPurchase("sem-email");
+      setPurchase("buscando");
+      // O aviso da Kiwify pode chegar uns segundos depois da pessoa cair aqui.
+      const order = p.order;
+      (async () => {
+        for (let i = 0; i < 10 && !stop; i++) {
+          const { data } = await supabase!.rpc("purchase_email", { order_code: order });
+          if (stop) return;
+          if (typeof data === "string" && data) return found(data);
+          await new Promise((r) => setTimeout(r, 2500));
+        }
+        if (!stop) setPurchase("sem-email");
+      })();
+    });
+    return () => {
+      stop = true;
+    };
+  }, []);
+  const locked = purchase === "achou";
+  /** E-mail sem compra: o cadastro é só para quem já pagou. */
+  const [noPurchase, setNoPurchase] = useState<string | null>(null);
 
   const go = (m: Mode) => {
     setMode(m);
     setStep(1);
     setError(null);
     setInfo(null);
+    setNoPurchase(null);
   };
 
   async function login(e: React.FormEvent) {
@@ -72,10 +112,13 @@ export default function EntrarPage() {
     setInfo("Pronto! Mandamos um link para o seu e-mail. Abra ele para criar uma senha nova.");
   }
 
-  function next(e: React.FormEvent) {
+  async function next(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNoPurchase(null);
     if (password.length < 6) return setError("A senha precisa ter pelo menos 6 caracteres.");
+    // A checagem de compra fica só no banco (trava no cadastro), para ninguém
+    // conseguir consultar quais e-mails compraram. Quem não comprou vê o aviso no signUp.
     setStep(2);
   }
 
@@ -95,8 +138,19 @@ export default function EntrarPage() {
     setBusy(false);
     if (error) {
       setStep(1);
+      // Já tem conta com esse e-mail: leva para "Entrar" com ele preenchido.
+      if (/already registered|already been registered/i.test(error.message)) {
+        setMode("entrar");
+        setPassword("");
+        return setInfo("Você já tem conta com esse e-mail. É só entrar com sua senha.");
+      }
+      // O banco recusou: não há compra com esse e-mail.
+      if (/database error saving new user|SEM_COMPRA/i.test(error.message)) {
+        return setNoPurchase(email.trim().toLowerCase());
+      }
       return setError(translate(error.message));
     }
+    forgetPurchase();
     if (!data.session) {
       setMode("entrar");
       setStep(1);
@@ -105,7 +159,11 @@ export default function EntrarPage() {
   }
 
   const subtitle =
-    mode === "criar" ? "Crie sua conta em 1 minuto." : mode === "esqueci" ? "Vamos criar uma senha nova." : "Entre para registrar suas vendas de hoje.";
+    mode === "criar" && purchase
+      ? "Compra confirmada! Agora é só criar sua senha."
+      : mode === "criar"
+        ? "Já comprou? Crie sua conta com o e-mail da compra."
+        : mode === "esqueci" ? "Vamos criar uma senha nova." : "Entre para registrar suas vendas de hoje.";
   const st = strength(password);
 
   return (
@@ -127,6 +185,7 @@ export default function EntrarPage() {
 
       {error && <Notice kind="erro">{error}</Notice>}
       {info && <Notice kind="ok">{info}</Notice>}
+      {mode === "criar" && noPurchase && <NoPurchase email={noPurchase} />}
 
       {mode === "entrar" && (
         <form onSubmit={login} className="space-y-4">
@@ -196,8 +255,27 @@ export default function EntrarPage() {
               </label>
               <label className="block">
                 <Label>E-mail</Label>
-                <input className={fieldClass} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-                <span className="mt-1.5 block text-[13px] text-muted">Use o mesmo e-mail que você usou para pagar.</span>
+                <input
+                  className={`${fieldClass} ${locked ? "cursor-not-allowed bg-[#f3efe4] text-ink/80" : ""}`}
+                  type="email"
+                  required
+                  autoComplete="email"
+                  readOnly={locked || purchase === "buscando"}
+                  placeholder={purchase === "buscando" ? "Buscando o e-mail da sua compra…" : undefined}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+                {locked ? (
+                  <span className="mt-1.5 block text-[13px] font-semibold text-leaf">
+                    ✓ É o e-mail da sua compra. Sua conta já sai liberada.
+                  </span>
+                ) : purchase === "buscando" ? (
+                  <span className="mt-1.5 block text-[13px] text-muted">Só um instante, estamos achando sua compra.</span>
+                ) : (
+                  <span className="mt-2 block rounded-[8px] bg-lime/40 px-3 py-2 text-[13.5px] text-green">
+                    Use o <b>mesmo e-mail</b> que você usou para pagar. Se for diferente, não dá para criar a conta.
+                  </span>
+                )}
               </label>
               <label className="block">
                 <Label>Crie uma senha</Label>
@@ -218,7 +296,7 @@ export default function EntrarPage() {
                         : "Ótima senha!"}
                 </span>
               </label>
-              <SubmitButton busy={false}>Continuar</SubmitButton>
+              <SubmitButton busy={busy}>Continuar</SubmitButton>
             </form>
           ) : (
             <form onSubmit={signup} className="space-y-4">
@@ -260,5 +338,43 @@ export default function EntrarPage() {
         </>
       )}
     </AuthShell>
+  );
+}
+
+/** Aviso para quem tentou criar conta sem ter comprado, com os botões dos planos. */
+function NoPurchase({ email }: { email: string }) {
+  return (
+    <div className="mb-5 rounded-[12px] border-[1.5px] border-brick/40 bg-brick/5 p-4">
+      <p className="font-bold text-brick">Não achamos uma compra com este e-mail</p>
+      <p className="mt-1 text-sm text-ink/80">
+        <b className="break-all">{email}</b>
+        <br />A conta só pode ser criada com o mesmo e-mail usado na compra.
+      </p>
+      <ul className="mt-3 space-y-1 text-sm text-ink/80">
+        <li>• Acabou de pagar? Espere 1 minuto e toque em Continuar de novo.</li>
+        <li>• Pagou com outro e-mail? Use aquele e-mail aqui.</li>
+      </ul>
+      <p className="mt-3 text-sm font-semibold text-green">Ainda não comprou? Escolha um plano:</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <a
+          href={withEmail(CHECKOUT.anual, email)}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-[10px] bg-green px-3 py-2.5 text-center text-sm font-bold text-lime"
+        >
+          Anual
+          <span className="block text-[12px] font-medium text-paper/80">R$ 478,80</span>
+        </a>
+        <a
+          href={withEmail(CHECKOUT.semestral, email)}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-[10px] border-[1.5px] border-green px-3 py-2.5 text-center text-sm font-bold text-green"
+        >
+          Semestral
+          <span className="block text-[12px] font-medium text-muted">R$ 299,40</span>
+        </a>
+      </div>
+    </div>
   );
 }

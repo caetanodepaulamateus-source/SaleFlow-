@@ -1,4 +1,4 @@
--- SaleFlow: fiado (venda para pagar depois).
+-- Anotou: fiado (venda para pagar depois).
 -- Cole este arquivo inteiro no Supabase em "SQL Editor" > "New query" e clique em "Run".
 -- Pode rodar mais de uma vez sem problema.
 

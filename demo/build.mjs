@@ -48,11 +48,11 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SaleFlow</title>
+<title>Anotou</title>
 <meta name="theme-color" content="#17402f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="SaleFlow">
+<meta name="apple-mobile-web-app-title" content="Anotou">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -74,13 +74,13 @@ writeFileSync(path.join(out, "index.html"), html);
 for (const f of ["icon-192.png", "icon-512.png", "apple-touch-icon.png"]) {
   copyFileSync(path.join(root, "public", f), path.join(out, f));
 }
-const appName = sbUrl ? "SaleFlow" : "SaleFlow (exemplo)";
+const appName = sbUrl ? "Anotou" : "Anotou (exemplo)";
 writeFileSync(
   path.join(out, "manifest.webmanifest"),
   JSON.stringify(
     {
       name: appName,
-      short_name: "SaleFlow",
+      short_name: "Anotou",
       description: "Controle de vendas, produtos e clientes.",
       start_url: "./",
       scope: "./",
