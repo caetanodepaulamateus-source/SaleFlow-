@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { IconMinus, IconPlus, IconSearch, IconX } from "@/components/icons";
-import { Button, Empty, ErrorNote, Field, Input, inputClass, PageHeader, Sheet } from "@/components/ui";
+import { Button, ErrorNote, Field, Input, inputClass, PageHeader, Sheet } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 import { money, parseMoney, startOfDay } from "@/lib/format";
 import { store } from "@/lib/store";
@@ -11,7 +11,11 @@ import { PAYMENT_LABEL, type Customer, type Payment, type Product, type Sale } f
 import { ReceiptSheet } from "@/components/receipt";
 import { formatPhone } from "@/lib/receipt";
 
-type Line = { product: Product; quantity: number };
+/** Um item do carrinho. productId null: vendido sem cadastro (avulso). */
+type Line = { key: string; productId: string | null; name: string; price: number; quantity: number };
+
+/** O que veio do painel "sem cadastro": item avulso ou produto recém-cadastrado. */
+type Extra = { productId: string | null; name: string; price: number; quantity: number };
 
 export default function Vender() {
   const { data, error, reload } = useLoad(
@@ -23,6 +27,8 @@ export default function Vender() {
   const [sheet, setSheet] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const [receipt, setReceipt] = useState<Sale | null>(null);
+  // Painel para vender algo que não está cadastrado (nome já preenchido com a busca).
+  const [extra, setExtra] = useState<{ name: string; save: boolean } | null>(null);
 
   const products = useMemo(() => data?.[0] ?? [], [data]);
   const customers = data?.[1] ?? [];
@@ -33,18 +39,27 @@ export default function Vender() {
 
   const add = (product: Product) =>
     setCart((c) => {
-      const found = c.find((l) => l.product.id === product.id);
+      const found = c.find((l) => l.productId === product.id);
       return found
         ? c.map((l) => (l === found ? { ...l, quantity: l.quantity + 1 } : l))
-        : [...c, { product, quantity: 1 }];
+        : [...c, { key: product.id, productId: product.id, name: product.name, price: product.price, quantity: 1 }];
     });
 
-  const setQty = (id: string, quantity: number) =>
+  function addExtra(item: Extra) {
+    const key = item.productId ?? `avulso-${Date.now()}`;
+    setCart((c) => [...c, { ...item, key }]);
+    setExtra(null);
+    setQuery("");
+    if (item.productId) reload();
+  }
+
+  const setQty = (key: string, quantity: number) =>
     setCart((c) =>
-      quantity <= 0 ? c.filter((l) => l.product.id !== id) : c.map((l) => (l.product.id === id ? { ...l, quantity } : l)),
+      quantity <= 0 ? c.filter((l) => l.key !== key) : c.map((l) => (l.key === key ? { ...l, quantity } : l)),
     );
 
-  const subtotal = cart.reduce((t, l) => t + l.quantity * l.product.price, 0);
+  const subtotal = cart.reduce((t, l) => t + l.quantity * l.price, 0);
+  const typed = query.trim();
   const count = cart.reduce((t, l) => t + l.quantity, 0);
 
   async function finished(total: number, saleId: string) {
@@ -83,41 +98,71 @@ export default function Vender() {
           />
         </div>
 
-        {data && products.length === 0 ? (
-          <Empty>
-            Você ainda não tem produtos.{" "}
-            <Link href="/produtos" className="font-semibold text-ink underline underline-offset-4">
-              Cadastrar produtos
-            </Link>
-          </Empty>
-        ) : (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
-            {filtered.map((p) => {
-              const inCart = cart.find((l) => l.product.id === p.id)?.quantity ?? 0;
-              return (
-                <li key={p.id}>
-                  <button
-                    onClick={() => add(p)}
-                    className={`relative flex h-full w-full flex-col items-start rounded-box border bg-card p-3 text-left transition-colors active:bg-paper ${
-                      inCart ? "border-green ring-1 ring-green" : "border-line hover:border-ink/50"
-                    }`}
-                  >
-                    {inCart > 0 && (
-                      <span className="num absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-green px-1.5 text-xs font-semibold text-lime">
-                        {inCart}
-                      </span>
-                    )}
-                    <span className="w-full break-words pr-7 font-medium leading-snug">{p.name}</span>
-                    <span className="num mt-2 whitespace-nowrap font-semibold">{money(p.price)}</span>
-                    <span className={`text-xs ${p.stock <= 0 ? "text-brick" : "text-muted"}`}>
-                      {p.stock} em estoque
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+        {data && typed && filtered.length === 0 && (
+          <div className="mb-3 rounded-box border border-dashed border-ink/40 bg-card p-4">
+            <p className="mb-3">
+              Nenhum produto chamado <b>“{typed}”</b>. Quer vender assim mesmo?
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button variant="primary" onClick={() => setExtra({ name: typed, save: false })}>
+                Vender sem cadastrar
+              </Button>
+              <Button variant="ghost" onClick={() => setExtra({ name: typed, save: true })}>
+                Cadastrar e vender
+              </Button>
+            </div>
+          </div>
         )}
+
+        {data && products.length === 0 && !typed && (
+          <p className="mb-3 text-sm text-muted">
+            Você ainda não tem produtos. Dá para vender assim mesmo, ou{" "}
+            <Link href="/produtos" className="font-semibold text-ink underline underline-offset-4">
+              cadastrar seus produtos
+            </Link>
+            .
+          </p>
+        )}
+
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
+          {data && !(typed && filtered.length === 0) && (
+            <li>
+              <button
+                onClick={() => setExtra({ name: typed, save: false })}
+                className="flex h-full min-h-[96px] w-full flex-col items-start justify-center rounded-box border border-dashed border-ink/40 bg-card p-3 text-left transition-colors hover:border-ink active:bg-paper"
+              >
+                <span className="flex items-center gap-1.5 font-semibold text-green">
+                  <IconPlus className="h-4 w-4" /> Item sem cadastro
+                </span>
+                <span className="mt-1 text-xs text-muted">Digite o nome e o valor na hora</span>
+              </button>
+            </li>
+          )}
+          {filtered.map((p) => {
+            const inCart = cart.find((l) => l.productId === p.id)?.quantity ?? 0;
+            return (
+              <li key={p.id}>
+                <button
+                  onClick={() => add(p)}
+                  className={`relative flex h-full w-full flex-col items-start rounded-box border bg-card p-3 text-left transition-colors active:bg-paper ${
+                    inCart ? "border-green ring-1 ring-green" : "border-line hover:border-ink/50"
+                  }`}
+                >
+                  {inCart > 0 && (
+                    <span className="num absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-green px-1.5 text-xs font-semibold text-lime">
+                      {inCart}
+                    </span>
+                  )}
+                  <span className="w-full break-words pr-7 font-medium leading-snug">{p.name}</span>
+                  <span className="num mt-2 whitespace-nowrap font-semibold">{money(p.price)}</span>
+                  <span className={`text-xs ${p.stock <= 0 ? "text-brick" : "text-muted"}`}>
+                    {p.stock} em estoque
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
       {/* Computador: carrinho ao lado */}
@@ -148,6 +193,14 @@ export default function Vender() {
           </button>
         </div>
       )}
+      {extra && (
+        <ExtraSheet
+          initialName={extra.name}
+          initialSave={extra.save}
+          onAdd={addExtra}
+          onClose={() => setExtra(null)}
+        />
+      )}
       {receipt && <ReceiptSheet sale={receipt} title="Venda registrada" onClose={() => setReceipt(null)} />}
       {sheet && (
         <Sheet title="Fechar venda" onClose={() => setSheet(false)}>
@@ -169,7 +222,7 @@ function Checkout({
   cart: Line[];
   customers: Customer[];
   subtotal: number;
-  setQty: (id: string, q: number) => void;
+  setQty: (key: string, q: number) => void;
   onDone: (total: number, saleId: string) => void;
   onCustomersChanged: () => void;
 }) {
@@ -190,7 +243,7 @@ function Checkout({
         customerId: customerId || null,
         payment,
         discount,
-        items: cart.map((l) => ({ productId: l.product.id, quantity: l.quantity, unitPrice: l.product.price })),
+        items: cart.map((l) => ({ productId: l.productId, productName: l.name, quantity: l.quantity, unitPrice: l.price })),
       });
       setDiscountText("");
       setCustomerId("");
@@ -203,7 +256,11 @@ function Checkout({
   }
 
   if (cart.length === 0) {
-    return <p className="py-6 text-center text-muted">Toque nos produtos para adicionar à venda.</p>;
+    return (
+      <p className="py-6 text-center text-muted">
+        Toque nos produtos para adicionar à venda, ou em “Item sem cadastro” para vender qualquer coisa.
+      </p>
+    );
   }
 
   return (
@@ -211,17 +268,20 @@ function Checkout({
       <ErrorNote message={error} />
       <ul className="divide-y divide-line border-y border-line">
         {cart.map((l) => (
-          <li key={l.product.id} className="flex items-center gap-2 py-2">
+          <li key={l.key} className="flex items-center gap-2 py-2">
             <div className="min-w-0 flex-1">
-              <div className="truncate font-medium">{l.product.name}</div>
-              <div className="num text-sm text-muted">{money(l.product.price * l.quantity)}</div>
+              <div className="truncate font-medium">{l.name}</div>
+              <div className="num text-sm text-muted">
+                {money(l.price * l.quantity)}
+                {!l.productId && <span className="ml-1.5 font-sans text-xs">· sem cadastro</span>}
+              </div>
             </div>
             <div className="flex items-center rounded-box border border-line">
-              <button className="grid h-9 w-9 place-items-center" onClick={() => setQty(l.product.id, l.quantity - 1)} aria-label="Menos">
+              <button className="grid h-9 w-9 place-items-center" onClick={() => setQty(l.key, l.quantity - 1)} aria-label="Menos">
                 <IconMinus className="h-4 w-4" />
               </button>
               <span className="num w-7 text-center font-semibold">{l.quantity}</span>
-              <button className="grid h-9 w-9 place-items-center" onClick={() => setQty(l.product.id, l.quantity + 1)} aria-label="Mais">
+              <button className="grid h-9 w-9 place-items-center" onClick={() => setQty(l.key, l.quantity + 1)} aria-label="Mais">
                 <IconPlus className="h-4 w-4" />
               </button>
             </div>
@@ -274,6 +334,117 @@ function Checkout({
         {busy ? "Registrando…" : "Concluir venda"}
       </Button>
     </div>
+  );
+}
+
+/**
+ * Vende algo que não está cadastrado: só nome e valor. Se marcar "Salvar nos
+ * meus produtos", cadastra o produto ali mesmo e ele já entra na venda.
+ */
+function ExtraSheet({
+  initialName,
+  initialSave,
+  onAdd,
+  onClose,
+}: {
+  initialName: string;
+  initialSave: boolean;
+  onAdd: (item: Extra) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(initialName);
+  const [priceText, setPriceText] = useState("");
+  const [qtyText, setQtyText] = useState("1");
+  const [save, setSave] = useState(initialSave);
+  const [costText, setCostText] = useState("");
+  const [leftText, setLeftText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const price = parseMoney(priceText);
+  const quantity = Math.max(1, parseInt(qtyText) || 1);
+  const ok = name.trim() !== "" && price > 0;
+
+  async function submit() {
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      let productId: string | null = null;
+      if (save) {
+        // O estoque informado é o que sobra depois desta venda.
+        const left = Math.max(0, parseInt(leftText) || 0);
+        productId = await store.saveProduct({ name: name.trim(), price, cost: parseMoney(costText), stock: left + quantity });
+      }
+      onAdd({ productId, name: name.trim(), price, quantity });
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title="Item sem cadastro" onClose={onClose}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <ErrorNote message={error} />
+        <Field label="O que vendeu">
+          <Input
+            placeholder="Ex.: Bolo de pote"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus={!initialName}
+          />
+        </Field>
+        <div className="grid grid-cols-[1fr_110px] gap-3">
+          <Field label="Valor (R$)">
+            <Input
+              inputMode="decimal"
+              placeholder="0,00"
+              value={priceText}
+              onChange={(e) => setPriceText(e.target.value)}
+              autoFocus={!!initialName}
+            />
+          </Field>
+          <Field label="Quantidade">
+            <Input inputMode="numeric" value={qtyText} onChange={(e) => setQtyText(e.target.value.replace(/\D/g, ""))} />
+          </Field>
+        </div>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-box border border-line bg-card p-3">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-5 w-5 accent-[var(--color-green)]"
+            checked={save}
+            onChange={(e) => setSave(e.target.checked)}
+          />
+          <span>
+            <span className="block font-semibold">Salvar nos meus produtos</span>
+            <span className="block text-sm text-muted">Na próxima venda ele já aparece na lista. Se não marcar, vende só desta vez.</span>
+          </span>
+        </label>
+
+        {save && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Custo (opcional)">
+              <Input inputMode="decimal" placeholder="0,00" value={costText} onChange={(e) => setCostText(e.target.value)} />
+            </Field>
+            <Field label="Sobram no estoque" hint="Depois desta venda. Opcional.">
+              <Input inputMode="numeric" placeholder="0" value={leftText} onChange={(e) => setLeftText(e.target.value.replace(/\D/g, ""))} />
+            </Field>
+          </div>
+        )}
+
+        <Button type="submit" variant="primary" className="h-12 w-full text-base" disabled={!ok || busy}>
+          {busy ? "Salvando…" : `Adicionar à venda${price > 0 ? ` · ${money(price * quantity)}` : ""}`}
+        </Button>
+      </form>
+    </Sheet>
   );
 }
 

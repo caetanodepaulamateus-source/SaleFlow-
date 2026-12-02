@@ -94,7 +94,7 @@ function ProductForm({
   const c = parseMoney(cost);
   const margin = p > 0 && c > 0 ? ((p - c) / p) * 100 : null;
 
-  async function run(fn: () => Promise<void>) {
+  async function run(fn: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
     try {
