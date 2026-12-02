@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { IconX } from "./icons";
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -115,15 +115,21 @@ export function ErrorNote({ message }: { message: string | null }) {
   );
 }
 
-export function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+export function Stat({ label, value, note, fit }: { label: string; value: string; note?: string; fit?: number }) {
   // Celular: uma linha (rótulo à esquerda, valor à direita). Telas maiores: coluna.
+  // O valor encolhe para caber na coluna (ex.: R$ 1.000.000,00 numa grade de 4),
+  // sem passar do tamanho normal de cada tela. 160cqi / nº de letras ≈ largura da coluna.
+  // `fit`: nº de letras do maior valor da grade, para todos ficarem do mesmo tamanho.
   return (
-    <div className="flex min-w-0 items-baseline justify-between gap-3 border-l-2 border-current/40 pl-2.5 sm:block md:pl-3">
-      <div className="text-[12px] font-semibold uppercase tracking-wide opacity-70">
+    <div
+      className="@container flex min-w-0 items-baseline justify-between gap-3 border-l-2 border-current/40 pl-2.5 sm:block md:pl-3"
+      style={{ "--len": Math.max(fit ?? value.length, 1) } as CSSProperties}
+    >
+      <div className="min-w-0 text-[12px] font-semibold uppercase tracking-wide opacity-70">
         {label}
-        {note && <span className="ml-1 font-normal normal-case tracking-normal sm:hidden">· {note}</span>}
+        {note && <span className="block text-xs font-normal normal-case tracking-normal sm:hidden">{note}</span>}
       </div>
-      <div className="num whitespace-nowrap text-lg font-semibold sm:mt-0.5 sm:text-xl md:text-lg lg:text-2xl xl:text-[28px]">
+      <div className="num shrink-0 whitespace-nowrap text-lg font-semibold sm:mt-0.5 sm:text-[min(20px,calc(160cqi/var(--len)))] md:text-[min(18px,calc(160cqi/var(--len)))] lg:text-[min(24px,calc(160cqi/var(--len)))] xl:text-[min(28px,calc(160cqi/var(--len)))]">
         {value}
       </div>
       {note && <div className="hidden text-xs opacity-70 sm:block">{note}</div>}
