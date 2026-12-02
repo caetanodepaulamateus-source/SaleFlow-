@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PERIOD_LABEL, PeriodPicker, periodRange, type Period } from "@/components/period";
+import { DayPicker, PERIOD_LABEL, PeriodPicker, dayRange, periodRange, type Period } from "@/components/period";
 import { ShareImageSheet } from "@/components/share-image";
 import { reportFilename, reportImage } from "@/lib/report-image";
 import { Button, Empty, ErrorNote, PageHeader, Stat } from "@/components/ui";
@@ -14,20 +14,31 @@ import { PAYMENT_LABEL, type Payment, type Sale } from "@/lib/types";
 
 export default function Relatorios() {
   const [period, setPeriod] = useState<Period>("7d");
-  const range = periodRange(period);
+  // Dia escolhido no calendário ("2026-11-29"). Quando tem, vale no lugar do período.
+  const [day, setDay] = useState<string | null>(null);
+  const range = day ? dayRange(day) : periodRange(period);
   const [sharing, setSharing] = useState(false);
   const { data, error } = useLoad(() => {
-    const r = periodRange(period);
+    const r = day ? dayRange(day) : periodRange(period);
     return store.listSales(r.from, r.to);
-  }, [period]);
-  const periodName = PERIOD_LABEL[period];
+  }, [period, day]);
+  const periodName = day ? range.from.toLocaleDateString("pt-BR") : PERIOD_LABEL[period];
 
   return (
     <div>
       <PageHeader title="Relatórios" />
       <ErrorNote message={error} />
       <div className="flex flex-wrap items-start justify-between gap-x-3">
-        <PeriodPicker value={period} onChange={setPeriod} />
+        <div className="flex flex-wrap gap-x-2">
+          <PeriodPicker
+            value={day ? null : period}
+            onChange={(p) => {
+              setDay(null);
+              setPeriod(p);
+            }}
+          />
+          <DayPicker value={day} onChange={setDay} />
+        </div>
         {data && data.length > 0 && (
           <div className="mb-5 flex gap-2">
             <Button onClick={() => setSharing(true)}>Enviar como imagem</Button>
@@ -49,9 +60,16 @@ export default function Relatorios() {
           title={`Relatório · ${periodName}`}
           make={async () => {
             const { businessName } = await store.getSettings();
-            return reportImage({ business: businessName, periodName, from: range.from, days: range.days, sales: data });
+            return reportImage({
+              business: businessName,
+              periodName,
+              from: range.from,
+              days: range.days,
+              sales: data,
+              title: day ? "Relatório do dia" : undefined,
+            });
           }}
-          filename={reportFilename(periodName)}
+          filename={reportFilename(day ? `dia ${day}` : periodName)}
           message={`Relatório de vendas · ${periodName}`}
           onClose={() => setSharing(false)}
         />
