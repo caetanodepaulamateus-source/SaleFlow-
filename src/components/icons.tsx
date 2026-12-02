@@ -49,3 +49,6 @@ export const IconTarget = (p: P) => (
 export const IconCash = (p: P) => (
   <svg {...base} {...p}><rect x="3" y="6" width="18" height="12" rx="1.5" /><circle cx="12" cy="12" r="2.5" /><path d="M6.5 9.5v5M17.5 9.5v5" /></svg>
 );
+export const IconUpload = (p: P) => (
+  <svg {...base} {...p}><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" /><path d="M4 14v5.5h16V14" /></svg>
+);

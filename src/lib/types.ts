@@ -57,6 +57,15 @@ export type NewSale = {
   items: { productId: string; quantity: number; unitPrice: number }[];
 };
 
+/** Venda que já aconteceu, vinda de uma planilha. Não mexe no estoque. */
+export type ImportedSale = {
+  createdAt: string;
+  customerId: string | null;
+  payment: Payment;
+  discount: number;
+  items: SaleItem[];
+};
+
 export type Settings = { businessName: string };
 
 /** Fechamento do caixa de um dia. */
@@ -101,4 +110,6 @@ export interface Store {
   saveGoal(month: string, amount: number): Promise<void>;
   getSettings(): Promise<Settings>;
   saveSettings(s: Settings): Promise<void>;
+  /** Grava vendas antigas (importadas de planilha) sem mexer no estoque. */
+  importSales(sales: ImportedSale[]): Promise<void>;
 }

@@ -162,6 +162,27 @@ export const localStore: Store = {
     d.settings = settings;
     save(d);
   },
+
+  async importSales(list) {
+    const d = load();
+    for (const s of list) {
+      const subtotal = s.items.reduce((t, i) => t + i.quantity * i.unitPrice, 0);
+      const discount = Math.min(Math.max(s.discount, 0), subtotal);
+      d.sales.push({
+        id: id(),
+        customerId: s.customerId,
+        customerName: null,
+        payment: s.payment,
+        subtotal,
+        discount,
+        total: subtotal - discount,
+        status: "concluida",
+        createdAt: s.createdAt,
+        items: s.items,
+      } as Sale);
+    }
+    save(d);
+  },
 };
 
 /** Preenche o modo de teste com uma lanchonete de exemplo (cerca de 3 meses de vendas). */
