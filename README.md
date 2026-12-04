@@ -68,6 +68,32 @@ Já funciona sem fazer nada. Para a venda com item avulso ser gravada de uma vez
    4. Para ver a tela de **teste acabado**, troque `+ interval '12 hours'` por `- interval '1 hour'` nas duas linhas e abra o app.
    5. Para receber de novo: `delete from lead_messages where lead_email = 'seu-teste@gmail.com';`
 
+## Conectar o WhatsApp de graça (Evolution API + Render)
+
+Para as mensagens automáticas e o **Disparo agora** saírem sozinhos, o número do Anotou fica conectado numa Evolution API (grátis), igual ao WhatsApp Web. Ela roda no plano grátis do Render e guarda a sessão no seu próprio banco do Supabase, então não tem custo.
+
+1. **Servidor:** crie uma conta grátis em [render.com](https://render.com) > **New** > **Web Service** > **Existing image** e use a imagem `atendai/evolution-api:v2.2.3`. Plano **Free**. Em **Environment**, crie:
+   ```
+   AUTHENTICATION_API_KEY   uma senha longa qualquer (é a EVOLUTION_KEY)
+   SERVER_URL               o endereço que o Render der, ex.: https://anotou-whats.onrender.com
+   SERVER_PORT              8080
+   DATABASE_ENABLED         true
+   DATABASE_PROVIDER        postgresql
+   DATABASE_CONNECTION_URI  conexão do Supabase (Connect > Session pooler) + ?schema=evolution
+   DATABASE_SAVE_DATA_INSTANCE  true
+   DATABASE_SAVE_DATA_NEW_MESSAGE false
+   DATABASE_SAVE_DATA_CONTACTS  false
+   DATABASE_SAVE_DATA_CHATS     false
+   CACHE_REDIS_ENABLED      false
+   CACHE_LOCAL_ENABLED      true
+   CONFIG_SESSION_PHONE_CLIENT Anotou
+   ```
+2. **Função:** publique `supabase/functions/disparos/index.ts` (item 5.3 acima) e, nos segredos dela, crie `EVOLUTION_URL` (o endereço do Render), `EVOLUTION_KEY` (a mesma senha) e `DISPAROS_KEY`.
+3. **Manter acordado:** ligue o agendamento a cada 10 minutos (item 5.4). Cada rodada também "cutuca" o servidor, porque o Render grátis dorme depois de 15 minutos sem visitas.
+4. **Conectar:** no app de disparos, aba **Conectar WhatsApp** > **Mostrar QR Code** e escaneie com o celular do número do Anotou (Aparelhos conectados). Depois teste em **Disparo agora** mandando para o seu número.
+
+Limites do grátis: o Render pode reiniciar o servidor de vez em quando e, quando ele estava dormindo, o primeiro envio demora cerca de 1 minuto. A sessão fica no banco, então ele volta conectado sozinho; se cair, o resumo em **Configurar** avisa e é só ler o QR Code de novo. Use um número só do Anotou: conexão não oficial pode levar a bloqueio do número.
+
 ## Colocar no ar (Vercel)
 
 1. Entre em [vercel.com](https://vercel.com) com sua conta do GitHub.

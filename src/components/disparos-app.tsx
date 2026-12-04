@@ -27,13 +27,15 @@ import {
   type Lead,
   type LeadPatch,
   type Step,
+  type WaInfo,
 } from "@/lib/disparos";
 import { supabase } from "@/lib/supabase";
 
-type Tab = "hoje" | "agora" | "leads" | "mensagens" | "numeros" | "configurar";
+type Tab = "hoje" | "agora" | "whatsapp" | "leads" | "mensagens" | "numeros" | "configurar";
 const TABS: { id: Tab; label: string }[] = [
   { id: "hoje", label: "Enviar hoje" },
   { id: "agora", label: "Disparo agora" },
+  { id: "whatsapp", label: "Conectar WhatsApp" },
   { id: "leads", label: "Leads" },
   { id: "mensagens", label: "Mensagens automáticas" },
   { id: "numeros", label: "Números" },
@@ -154,6 +156,7 @@ function Panel() {
         <ErrorNote message={error} />
         {tab === "hoje" && <SendToday onSent={load} />}
         {tab === "agora" && <SendNow leads={leads ?? []} onSent={load} />}
+        {tab === "whatsapp" && <ConnectWhatsapp />}
         {tab === "leads" && (leads ? <Leads leads={leads} onUpdate={update} onReload={load} /> : <p className="text-muted">Carregando…</p>)}
         {tab === "mensagens" && <Messages />}
         {tab === "numeros" && (leads ? <Numbers leads={leads} /> : <p className="text-muted">Carregando…</p>)}
@@ -382,6 +385,192 @@ function SendNow({ leads, onSent }: { leads: Lead[]; onSent: () => void }) {
             ))}
           </ul>
         </section>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------ Conectar WhatsApp ------------------------ */
+
+/**
+ * Conecta o número do Anotou na Evolution API, igual ao WhatsApp Web: mostra o QR Code,
+ * você escaneia em "Aparelhos conectados" e as mensagens passam a sair por esse número.
+ */
+function ConnectWhatsapp() {
+  const [info, setInfo] = useState<WaInfo | null>(null);
+  const [slow, setSlow] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [qr, setQr] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+  const [mode, setMode] = useState<"qr" | "codigo">("qr");
+  const [number, setNumber] = useState("");
+  const [confirmOut, setConfirmOut] = useState(false);
+  const waiting = !!(qr || code) && info?.state !== "open";
+
+  const refresh = useCallback(async () => {
+    const t = setTimeout(() => setSlow(true), 3000);
+    try {
+      const i = await disparos.waState();
+      setInfo(i);
+      setError(null);
+      if (i.state === "open") {
+        setQr(null);
+        setCode(null);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+      setInfo((old) => old ?? { configured: true, state: "close" });
+    }
+    clearTimeout(t);
+    setSlow(false);
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(refresh);
+  }, [refresh]);
+
+  const connect = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const i = await disparos.waConnect(mode === "codigo" ? number.replace(/\D/g, "") : undefined);
+      setInfo(i);
+      setQr(i.qr ?? null);
+      setCode(i.pairingCode ?? null);
+      if (i.state === "connecting" && !i.qr && !i.pairingCode) setError("O servidor não mandou o QR Code. Toque em “Gerar de novo”.");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  }, [mode, number]);
+
+  // Enquanto o QR está na tela: confere a cada 4 s se conectou e troca o QR a cada 40 s (ele expira).
+  useEffect(() => {
+    if (!waiting) return;
+    const poll = setInterval(refresh, 4000);
+    const renew = mode === "qr" ? setInterval(connect, 40000) : undefined;
+    return () => {
+      clearInterval(poll);
+      if (renew) clearInterval(renew);
+    };
+  }, [waiting, refresh, connect, mode]);
+
+  async function logout() {
+    setBusy(true);
+    try {
+      await disparos.waLogout();
+      setConfirmOut(false);
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  if (!info) {
+    return (
+      <p className="text-muted">
+        Conferindo a conexão…{slow && " O servidor do WhatsApp estava dormindo e pode levar até 1 minuto para acordar."}
+      </p>
+    );
+  }
+
+  if (!info.configured) {
+    return (
+      <div className="max-w-2xl space-y-3">
+        <Notice kind="erro">O servidor do WhatsApp (Evolution API) ainda não está ligado.</Notice>
+        <p className="text-sm text-muted">
+          Siga o passo a passo do README em <b className="text-ink">Conectar o WhatsApp de graça</b>: liga o servidor grátis e coloca os segredos{" "}
+          <code>EVOLUTION_URL</code> e <code>EVOLUTION_KEY</code> na função “disparos”. Depois volte aqui para ler o QR Code.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-2xl space-y-5">
+      <ErrorNote message={error} />
+      {info.state === "open" ? (
+        <div className="space-y-3 rounded-box border border-leaf/40 bg-leaf/5 p-4">
+          <div className="text-[17px] font-bold text-leaf">WhatsApp conectado</div>
+          <p className="text-sm text-ink/80">
+            As mensagens automáticas e o <b>Disparo agora</b> saem por este número. Teste em Disparo agora mandando para o seu celular.
+          </p>
+          {confirmOut ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold">Desconectar o número? As automáticas param até conectar de novo.</span>
+              <Button variant="danger" className="h-9" disabled={busy} onClick={logout}>
+                {busy ? "Desconectando…" : "Sim, desconectar"}
+              </Button>
+              <Button variant="ghost" className="h-9" onClick={() => setConfirmOut(false)}>
+                Cancelar
+              </Button>
+            </div>
+          ) : (
+            <Button variant="ghost" className="h-9" onClick={() => setConfirmOut(true)}>
+              Desconectar
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4 rounded-box border border-line bg-card p-4">
+          <div>
+            <div className="text-[17px] font-bold text-green">Conectar o número do Anotou</div>
+            <p className="mt-1 text-sm text-muted">
+              Funciona igual ao WhatsApp Web. Use um número só do Anotou, nunca o seu pessoal: o WhatsApp pode bloquear números que mandam mensagem automática.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(["qr", "codigo"] as const).map((m) => (
+              <button
+                key={m}
+                onClick={() => {
+                  setMode(m);
+                  setQr(null);
+                  setCode(null);
+                }}
+                className={`rounded-full border-[1.5px] px-3.5 py-1.5 text-sm font-semibold ${
+                  mode === m ? "border-green bg-green text-lime" : "border-line bg-card text-ink hover:border-green"
+                }`}
+              >
+                {m === "qr" ? "QR Code" : "Código pelo número"}
+              </button>
+            ))}
+          </div>
+          {mode === "codigo" && (
+            <label className="block">
+              <span className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-muted">Número do Anotou (com DDD)</span>
+              <input className={`${inputClass} max-w-xs`} type="tel" inputMode="tel" placeholder="(11) 98888-7777" value={number} onChange={(e) => setNumber(e.target.value)} />
+            </label>
+          )}
+
+          {qr && (
+            <div className="flex flex-col items-start gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={qr} alt="QR Code para conectar o WhatsApp" className="h-64 w-64 rounded-box border border-line bg-white p-2 [image-rendering:pixelated]" />
+              <span className="text-[13px] text-muted">Esperando você escanear… o QR Code se renova sozinho.</span>
+            </div>
+          )}
+          {code && (
+            <div>
+              <div className="num rounded-box border border-line bg-white px-4 py-3 text-center text-[28px] font-bold tracking-[0.25em] text-green">{code}</div>
+              <span className="mt-1 block text-[13px] text-muted">Esperando você digitar o código no celular…</span>
+            </div>
+          )}
+
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-ink/80">
+            <li>No celular do número do Anotou, abra o WhatsApp.</li>
+            <li>
+              Toque em <b>⋮</b> (Android) ou <b>Configurações</b> (iPhone) e depois em <b>Aparelhos conectados</b> &gt; <b>Conectar um aparelho</b>.
+            </li>
+            <li>{mode === "qr" ? "Aponte a câmera para o QR Code acima." : "Toque em “Conectar com número de telefone” e digite o código acima."}</li>
+          </ol>
+
+          <Button variant="primary" className="h-10" disabled={busy || (mode === "codigo" && number.replace(/\D/g, "").length < 10)} onClick={connect}>
+            {busy ? "Gerando…" : qr || code ? "Gerar de novo" : mode === "qr" ? "Mostrar QR Code" : "Gerar código"}
+          </Button>
+        </div>
       )}
     </div>
   );

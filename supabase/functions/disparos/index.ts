@@ -14,7 +14,8 @@
 //   EMAIL_FROM     remetente, ex.: Anotou <oi@vendeuanotou.com.br>
 // WhatsApp (não oficial), escolha UM:
 //   Z-API:     ZAPI_INSTANCE, ZAPI_TOKEN e ZAPI_CLIENT_TOKEN
-//   Evolution: EVOLUTION_URL, EVOLUTION_INSTANCE e EVOLUTION_KEY
+//   Evolution: EVOLUTION_URL e EVOLUTION_KEY (EVOLUTION_INSTANCE opcional, padrão "anotou").
+//              Grátis: veja "Conectar o WhatsApp de graça" no README; o QR Code se lê no app de disparos.
 //
 // Para diminuir o risco de bloqueio do número: manda poucas mensagens de WhatsApp por vez
 // (padrão 3), com 20 a 45 segundos entre uma e outra, só em horário comercial e com
@@ -116,6 +117,57 @@ async function sendEmail(to: string, subject: string, text: string, optOut: stri
   if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
+/* ---------------- Evolution API (conexão por QR Code) ---------------- */
+
+const evoInstance = () => env("EVOLUTION_INSTANCE") || "anotou";
+
+/** Chama a Evolution API. No plano grátis do Render o servidor pode estar dormindo: espera até 70 s. */
+async function evo(path: string, init: RequestInit = {}) {
+  const res = await fetch(`${env("EVOLUTION_URL").replace(/\/$/, "")}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", apikey: env("EVOLUTION_KEY"), ...(init.headers ?? {}) },
+    signal: AbortSignal.timeout(70000),
+  });
+  const text = await res.text();
+  let body: Record<string, unknown> = {};
+  try {
+    body = JSON.parse(text);
+  } catch {
+    /* resposta sem JSON */
+  }
+  return { ok: res.ok, status: res.status, body, text };
+}
+
+type WaState = "open" | "connecting" | "close" | "none";
+
+/** Situação da conexão: open = conectado, none = instância ainda não criada. */
+async function evoState(): Promise<WaState> {
+  const r = await evo(`/instance/connectionState/${evoInstance()}`);
+  if (r.status === 404) return "none";
+  if (!r.ok) throw new Error(`Evolution ${r.status}: ${r.text.slice(0, 200)}`);
+  const st = (r.body.instance as { state?: string } | undefined)?.state ?? (r.body.state as string | undefined);
+  return st === "open" || st === "connecting" ? st : "close";
+}
+
+/** Pede o QR Code (cria a instância na primeira vez). Com número, devolve também o código de pareamento. */
+async function evoConnect(number?: string) {
+  let state = await evoState();
+  if (state === "open") return { state };
+  if (state === "none") {
+    const c = await evo("/instance/create", {
+      method: "POST",
+      body: JSON.stringify({ instanceName: evoInstance(), integration: "WHATSAPP-BAILEYS", qrcode: !number }),
+    });
+    if (!c.ok) throw new Error(`Evolution ${c.status}: ${c.text.slice(0, 200)}`);
+    state = "connecting";
+  }
+  const q = await evo(`/instance/connect/${evoInstance()}${number ? `?number=55${number.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "")}` : ""}`);
+  if (!q.ok) throw new Error(`Evolution ${q.status}: ${q.text.slice(0, 200)}`);
+  const b = q.body as { base64?: string; pairingCode?: string; qrcode?: { base64?: string }; instance?: { state?: string } };
+  if (b.instance?.state === "open") return { state: "open" as WaState };
+  return { state: "connecting" as WaState, qr: b.base64 ?? b.qrcode?.base64 ?? null, pairingCode: b.pairingCode ?? null };
+}
+
 async function sendWhatsapp(phone: string, text: string) {
   const number = waNumber(phone);
   if (env("ZAPI_INSTANCE")) {
@@ -129,7 +181,7 @@ async function sendWhatsapp(phone: string, text: string) {
     return;
   }
   if (env("EVOLUTION_URL")) {
-    const url = `${env("EVOLUTION_URL").replace(/\/$/, "")}/message/sendText/${env("EVOLUTION_INSTANCE")}`;
+    const url = `${env("EVOLUTION_URL").replace(/\/$/, "")}/message/sendText/${evoInstance()}`;
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: env("EVOLUTION_KEY") },
@@ -168,6 +220,10 @@ const waProvider = () => (env("ZAPI_INSTANCE") ? "Z-API" : env("EVOLUTION_URL") 
  * Usa o mesmo sendWhatsapp das mensagens automáticas: se o teste chega, as automáticas chegam.
  *   { action: "status" }                          -> { whatsapp: "Z-API" | "Evolution" | "" }
  *   { action: "send", phone, text, lead_email? }  -> { ok: true } ou { error }
+ * Aba "Conectar WhatsApp" (Evolution API):
+ *   { action: "wa_state" }            -> { configured, state }
+ *   { action: "wa_connect", number? } -> { state, qr?, pairingCode? }
+ *   { action: "wa_logout" }           -> { ok: true }
  */
 async function manual(req: Request) {
   const auth = req.headers.get("Authorization") ?? "";
@@ -175,13 +231,27 @@ async function manual(req: Request) {
   const { data: admin } = await user.rpc("is_admin");
   if (admin !== true) return json({ error: "Só a conta do dono do Anotou pode disparar." }, 403);
 
-  let input: { action?: string; phone?: string; text?: string; lead_email?: string };
+  let input: { action?: string; phone?: string; text?: string; lead_email?: string; number?: string };
   try {
     input = await req.json();
   } catch {
     return json({ error: "Pedido inválido." }, 400);
   }
   if (input.action === "status") return json({ whatsapp: waProvider() });
+  if (input.action?.startsWith("wa_")) {
+    if (!env("EVOLUTION_URL")) return json({ configured: false, state: "none" });
+    try {
+      if (input.action === "wa_state") return json({ configured: true, state: await evoState() });
+      if (input.action === "wa_connect") return json({ configured: true, ...(await evoConnect(input.number)) });
+      if (input.action === "wa_logout") {
+        await evo(`/instance/logout/${evoInstance()}`, { method: "DELETE" });
+        return json({ ok: true });
+      }
+    } catch (e) {
+      const msg = String((e as Error).message ?? e);
+      return json({ error: /timed? ?out|abort/i.test(msg) ? "O servidor do WhatsApp não respondeu. Tente de novo em 1 minuto (ele pode estar acordando)." : msg }, 502);
+    }
+  }
   if (input.action !== "send") return json({ error: "Ação desconhecida." }, 400);
 
   const phone = String(input.phone ?? "").replace(/\D/g, "");
@@ -285,6 +355,16 @@ Deno.serve(async (req) => {
     if (room === 0) notes.push("WhatsApp: limite do dia atingido");
   } else if (pending.length && cfg.whatsapp_on && !inHours) {
     notes.push("WhatsApp: fora do horário, fica para depois");
+  }
+
+  // Mantém o servidor da Evolution acordado (plano grátis do Render dorme sem visitas) e avisa se caiu.
+  if (env("EVOLUTION_URL")) {
+    try {
+      const st = await evoState();
+      if (st !== "open") notes.push("WhatsApp desconectado: conecte de novo em Disparos > Conectar WhatsApp");
+    } catch {
+      notes.push("servidor do WhatsApp não respondeu");
+    }
   }
 
   const note = `${emails} e-mail(s), ${whats} WhatsApp${notes.length ? " · " + notes.join(" · ") : ""}`;

@@ -235,6 +235,19 @@ export type DisparosApi = {
   sendStatus(): Promise<string | null>;
   /** "Disparo agora": manda o WhatsApp na hora, pelo mesmo caminho das automáticas. */
   sendNow(phone: string, text: string, leadEmail?: string): Promise<void>;
+  /** Conexão do WhatsApp (Evolution API, por QR Code). */
+  waState(): Promise<WaInfo>;
+  /** Pede o QR Code (ou o código de pareamento, se passar o número). */
+  waConnect(number?: string): Promise<WaInfo>;
+  waLogout(): Promise<void>;
+};
+
+/** open = conectado; none = ainda não conectou nenhuma vez; configured = servidor da Evolution ligado. */
+export type WaInfo = {
+  configured: boolean;
+  state: "open" | "connecting" | "close" | "none";
+  qr?: string | null;
+  pairingCode?: string | null;
 };
 
 /** Lê a mensagem de erro que a função "disparos" devolveu. */
@@ -310,6 +323,20 @@ function supabaseApi(): DisparosApi {
       const { error } = await db.functions.invoke("disparos", { body: { action: "send", phone, text, lead_email: leadEmail } });
       if (error) throw await functionError(error);
     },
+    async waState() {
+      const { data, error } = await db.functions.invoke("disparos", { body: { action: "wa_state" } });
+      if (error) throw await functionError(error);
+      return data as WaInfo;
+    },
+    async waConnect(number) {
+      const { data, error } = await db.functions.invoke("disparos", { body: { action: "wa_connect", number } });
+      if (error) throw await functionError(error);
+      return data as WaInfo;
+    },
+    async waLogout() {
+      const { error } = await db.functions.invoke("disparos", { body: { action: "wa_logout" } });
+      if (error) throw await functionError(error);
+    },
   };
 }
 
@@ -373,7 +400,14 @@ const SAMPLE_STEPS: Step[] = [
   { id: "s10", day: 40, channel: "whatsapp", subject: "", body: "Oi, {nome}! Passando para saber: o que faltou para você continuar com o Anotou? Sua resposta me ajuda muito.", only_no_sales: false, active: true },
 ];
 
+// QR de exemplo (um quadradinho), só para ver o layout no modo sem Supabase.
+const SAMPLE_QR =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 7 7" shape-rendering="crispEdges"><rect width="7" height="7" fill="#fff"/><path d="M0 0h3v3H0zM4 0h3v3H4zM0 4h3v3H0zM4 4h1v1H4zM6 5h1v2H6zM4 6h1v1H4z" fill="#123326"/></svg>');
+
 function demoApi(): DisparosApi {
+  let waAsked = 0;
+  let waOpen = false;
   let leads = SAMPLE_LEADS.map((l) => ({ ...l }));
   let steps = SAMPLE_STEPS.map((s) => ({ ...s }));
   const sent = new Set<string>();
@@ -455,6 +489,22 @@ function demoApi(): DisparosApi {
       if (phone.replace(/\D/g, "").length < 10) throw new Error("Número inválido: coloque com DDD.");
       if (!text.trim()) throw new Error("Escreva a mensagem.");
       await new Promise((r) => setTimeout(r, 700));
+    },
+    async waState() {
+      // No exemplo, "escaneia" sozinho 6 segundos depois de pedir o QR Code.
+      if (waAsked && Date.now() - waAsked > 6000) waOpen = true;
+      return { configured: true, state: waOpen ? "open" : waAsked ? "connecting" : "none" };
+    },
+    async waConnect(number) {
+      waAsked = Date.now();
+      await new Promise((r) => setTimeout(r, 600));
+      return number
+        ? { configured: true, state: "connecting", pairingCode: "WZYE-H1YY" }
+        : { configured: true, state: "connecting", qr: SAMPLE_QR };
+    },
+    async waLogout() {
+      waOpen = false;
+      waAsked = 0;
     },
   };
 }
