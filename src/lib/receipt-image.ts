@@ -1,6 +1,6 @@
 import { cardImage, header, MUTED, rubberStamp, stamp } from "./card-image";
 import { money } from "./format";
-import { PAYMENT_LABEL, type Sale } from "./types";
+import { isOpenFiado, paymentText, type Sale } from "./types";
 
 /** Comprovante da venda em PNG: data, hora, itens, desconto, total e pagamento. */
 export function receiptImage(sale: Sale, businessName: string, customerName?: string | null): Promise<Blob> {
@@ -52,10 +52,10 @@ export function receiptImage(sale: Sale, businessName: string, customerName?: st
     p.font(400, 13);
     p.text("Pagamento", p.L, "left", MUTED);
     p.font(600, 13);
-    p.text(PAYMENT_LABEL[sale.payment], p.R, "right");
+    p.text(paymentText(sale), p.R, "right");
     p.gap(22);
     if (sale.status !== "cancelada") {
-      rubberStamp(p, "PAGO", p.W / 2);
+      rubberStamp(p, isOpenFiado(sale) ? "FIADO" : "PAGO", p.W / 2);
       p.gap(92);
     } else p.gap(18);
     p.font(500, 15);

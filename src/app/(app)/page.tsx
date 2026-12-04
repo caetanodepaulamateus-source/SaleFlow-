@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useAuth } from "@/components/auth";
-import { IconCash } from "@/components/icons";
+import { IconCash, IconFiado } from "@/components/icons";
 import { useLoad } from "@/components/use-load";
 import { Button, Empty, ErrorNote, Stat } from "@/components/ui";
 import { addDays, dayKey, money, monthKey, monthName, startOfDay, time } from "@/lib/format";
@@ -10,14 +10,14 @@ import { goalProgress } from "@/lib/goals";
 import { summarize } from "@/lib/stats";
 import { store } from "@/lib/store";
 import { loadSampleData } from "@/lib/store/local";
-import { PAYMENT_LABEL, type Sale } from "@/lib/types";
+import { isOpenFiado, paymentText, type Sale } from "@/lib/types";
 
 export default function Inicio() {
   const { user } = useAuth();
   const { data, error, reload } = useLoad(async () => {
     const today = startOfDay();
     const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-    const [sales, yesterday, products, settings, goals, monthSales, closings] = await Promise.all([
+    const [sales, yesterday, products, settings, goals, monthSales, closings, fiado] = await Promise.all([
       store.listSales(today),
       store.listSales(addDays(today, -1), today),
       store.listProducts(),
@@ -25,8 +25,9 @@ export default function Inicio() {
       store.getGoals(),
       store.listSales(monthStart),
       store.listClosings(),
+      store.listFiado(),
     ]);
-    return { sales, yesterday, products, settings, goals, monthSales, closings };
+    return { sales, yesterday, products, settings, goals, monthSales, closings, fiado: fiado.filter(isOpenFiado) };
   }, [user?.id]);
 
   const today = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
@@ -87,6 +88,8 @@ export default function Inicio() {
 
       <GoalCard goal={data.goals[monthKey()] ?? 0} sales={data.monthSales} />
 
+      <FiadoLink open={data.fiado} />
+
       <CashLink closedAt={data.closings.find((c) => c.day === dayKey())?.closedAt ?? null} hasSales={data.sales.length > 0} />
 
       <Link
@@ -115,7 +118,7 @@ export default function Inicio() {
                       {sale.items.map((i) => `${i.quantity}× ${i.productName}`).join(", ")}
                     </div>
                     <div className="text-sm text-muted">
-                      <span className="num">{time(sale.createdAt)}</span> · {PAYMENT_LABEL[sale.payment]}
+                      <span className="num">{time(sale.createdAt)}</span> · {paymentText(sale)}
                       {sale.customerName && ` · ${sale.customerName}`}
                     </div>
                   </div>
@@ -210,6 +213,34 @@ function CashLink({ closedAt, hasSales }: { closedAt: string | null; hasSales: b
         ) : (
           <b>Fechar o caixa de hoje</b>
         )}
+      </span>
+      <span className="text-xl">›</span>
+    </Link>
+  );
+}
+
+function FiadoLink({ open }: { open: Sale[] }) {
+  if (open.length === 0) return null;
+  const today = dayKey();
+  const late = open.filter((s) => s.dueDate && s.dueDate < today);
+  const total = open.reduce((a, s) => a + s.total, 0);
+  return (
+    <Link
+      href="/fiado"
+      className="mb-6 flex items-center justify-between rounded-box border border-line bg-card px-5 py-3.5 hover:border-ink"
+    >
+      <span className="flex items-center gap-3">
+        <IconFiado className="h-5 w-5" />
+        <span>
+          <b>
+            Fiado a receber: <span className="num">{money(total)}</span>
+          </b>
+          {late.length > 0 && (
+            <span className="block text-sm font-semibold text-brick">
+              {late.length} {late.length === 1 ? "conta vencida" : "contas vencidas"}
+            </span>
+          )}
+        </span>
       </span>
       <span className="text-xl">›</span>
     </Link>

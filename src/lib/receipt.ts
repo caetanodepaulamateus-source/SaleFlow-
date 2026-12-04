@@ -1,5 +1,5 @@
 import { money } from "./format";
-import { PAYMENT_LABEL, type Sale } from "./types";
+import { paymentText, type Sale } from "./types";
 
 /** Texto do comprovante, com a formatação do WhatsApp (*negrito*, _itálico_). */
 export function receiptText(sale: Sale, businessName: string, customerName?: string | null) {
@@ -16,7 +16,7 @@ export function receiptText(sale: Sale, businessName: string, customerName?: str
   if (sale.discount > 0) {
     lines.push(`Subtotal: ${money(sale.subtotal)}`, `Desconto: -${money(sale.discount)}`);
   }
-  lines.push(`*Total: ${money(sale.total)}*`, `Pagamento: ${PAYMENT_LABEL[sale.payment]}`, "");
+  lines.push(`*Total: ${money(sale.total)}*`, `Pagamento: ${paymentText(sale)}`, "");
   const first = customerName?.trim().split(/\s+/)[0];
   lines.push(first ? `Obrigado pela preferência, ${first}!` : "Obrigado pela preferência!");
   return lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n").replace(/^\n+/, "");
