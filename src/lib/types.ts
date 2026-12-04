@@ -80,6 +80,20 @@ export type NewSale = {
   dueDate?: string | null;
 };
 
+/**
+ * Correção de uma venda já feita. Os itens trazem o custo de cada um,
+ * que é o que vale para o lucro e para os relatórios.
+ */
+export type SaleEdit = {
+  createdAt: string;
+  customerId: string | null;
+  payment: Payment;
+  discount: number;
+  /** Só no fiado: dia combinado para pagar. */
+  dueDate: string | null;
+  items: SaleItem[];
+};
+
 /** Venda que já aconteceu, vinda de uma planilha. Não mexe no estoque. */
 export type ImportedSale = {
   createdAt: string;
@@ -125,6 +139,13 @@ export interface Store {
   listSales(from?: Date, to?: Date): Promise<Sale[]>;
   createSale(sale: NewSale): Promise<string>;
   cancelSale(id: string): Promise<void>;
+  /**
+   * Corrige uma venda concluída (itens, quantidades, preços, custos, pagamento,
+   * data, cliente, desconto). O estoque acompanha a diferença das quantidades.
+   */
+  updateSale(id: string, edit: SaleEdit): Promise<void>;
+  /** Apaga a venda de vez. restock: devolve os itens ao estoque (se a venda não estava cancelada). */
+  deleteSale(id: string, restock: boolean): Promise<void>;
   listClosings(): Promise<CashClosing[]>;
   saveClosing(c: CashClosing): Promise<void>;
   /** Reabre o caixa do dia (apaga o fechamento). */

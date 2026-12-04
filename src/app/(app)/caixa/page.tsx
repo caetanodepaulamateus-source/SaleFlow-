@@ -7,8 +7,9 @@ import { useLoad } from "@/components/use-load";
 import { addDays, dayKey, fromDayKey, money, startOfDay } from "@/lib/format";
 import { reportImage } from "@/lib/report-image";
 import { summarize } from "@/lib/stats";
+import { cashTotals } from "@/lib/sale-edit";
 import { store } from "@/lib/store";
-import { emptyTotals, PAID_METHODS, PAYMENT_LABEL, type CashClosing, type Payment, type Sale } from "@/lib/types";
+import { PAID_METHODS, PAYMENT_LABEL, type CashClosing, type Payment } from "@/lib/types";
 
 /**
  * Fechar o caixa: registra o fim do dia e gera a imagem do relatório
@@ -37,7 +38,7 @@ export default function Caixa() {
 
   const closedToday = data.closings.find((c) => c.day === today) ?? null;
   const past = data.closings.filter((c) => c.day !== today);
-  const t = totalsOf(data.sales);
+  const t = cashTotals(data.sales);
   const s = summarize(data.sales);
 
   async function close() {
@@ -173,19 +174,4 @@ export default function Caixa() {
       )}
     </div>
   );
-}
-
-function totalsOf(sales: Sale[]) {
-  const totals = emptyTotals();
-  let count = 0;
-  let cancelled = 0;
-  for (const s of sales) {
-    if (s.status === "cancelada") {
-      cancelled++;
-      continue;
-    }
-    totals[s.payment] += s.total;
-    count++;
-  }
-  return { totals, count, cancelled, total: Object.values(totals).reduce((a, b) => a + b, 0) };
 }

@@ -1,5 +1,6 @@
 import type { CashClosing, Customer, Goals, NewSale, Product, Sale, Settings, Store } from "../types";
 import { addDays, dayKey, monthKey } from "../format";
+import { saleTotals, stockChanges } from "../sale-edit";
 
 /**
  * Modo de teste: guarda tudo no próprio navegador (localStorage).
@@ -139,6 +140,43 @@ export const localStore: Store = {
       const p = d.products.find((x) => x.id === i.productId);
       if (p) p.stock += i.quantity;
     }
+    save(d);
+  },
+
+  async updateSale(sid, edit) {
+    const d = load();
+    const s = d.sales.find((x) => x.id === sid);
+    if (!s) throw new Error("Venda não encontrada");
+    if (s.status === "cancelada") throw new Error("Venda cancelada não pode ser editada");
+    if (!edit.items.length) throw new Error("A venda precisa de pelo menos um item");
+    for (const [pid, qty] of stockChanges(s.items, edit.items)) {
+      const p = d.products.find((x) => x.id === pid);
+      if (p) p.stock -= qty;
+    }
+    const wasFiado = s.payment === "fiado";
+    Object.assign(s, {
+      ...saleTotals(edit.items, edit.discount),
+      customerId: edit.customerId,
+      payment: edit.payment,
+      createdAt: edit.createdAt,
+      items: edit.items.map((i) => ({ ...i, productName: i.productName.trim() })),
+      dueDate: edit.payment === "fiado" ? edit.dueDate : null,
+      paidAt: edit.payment === "fiado" && wasFiado ? s.paidAt ?? null : null,
+      paidWith: edit.payment === "fiado" && wasFiado ? s.paidWith ?? null : null,
+    });
+    save(d);
+  },
+  async deleteSale(sid, restock) {
+    const d = load();
+    const s = d.sales.find((x) => x.id === sid);
+    if (!s) return;
+    if (restock && s.status === "concluida") {
+      for (const i of s.items) {
+        const p = d.products.find((x) => x.id === i.productId);
+        if (p) p.stock += i.quantity;
+      }
+    }
+    d.sales = d.sales.filter((x) => x.id !== sid);
     save(d);
   },
 
