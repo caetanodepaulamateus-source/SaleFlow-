@@ -1,6 +1,7 @@
 # Publica no GitHub Pages:
 #   /       página de vendas
 #   /app/   app de verdade (com login no Supabase)
+#   /disparos/  app de disparos (leads do teste grátis, só a conta do dono entra)
 # Endereço: https://vendeuanotou.com.br/ (domínio configurado em Settings > Pages)
 # Endereço antigo: https://caetanodepaulamateus-source.github.io/SaleFlow-/
 name: Publicar site
@@ -36,10 +37,17 @@ jobs:
           # Chaves públicas do Supabase (podem ficar no código).
           NEXT_PUBLIC_SUPABASE_URL: https://gkjvacziashfskirjfhj.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_jGvQL1HEcXhg3h5E0nrRzA_pjnbd9z1
+      - name: App de disparos
+        run: npm run demo
+        env:
+          APP: disparos
+          OUT_DIR: _site/disparos
+          NEXT_PUBLIC_SUPABASE_URL: https://gkjvacziashfskirjfhj.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_jGvQL1HEcXhg3h5E0nrRzA_pjnbd9z1
       - name: Montar o site
         run: |
           cp -r landing/* _site/
-          rm -f _site/app/app.css
+          rm -f _site/app/app.css _site/disparos/app.css
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
