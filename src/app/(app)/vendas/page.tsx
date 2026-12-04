@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { PeriodPicker, periodRange, type Period } from "@/components/period";
+import { DayPicker, PeriodPicker, dayRange, periodRange, type Period } from "@/components/period";
+import { EditSaleSheet } from "@/components/edit-sale";
+import { IconX } from "@/components/icons";
 import { Button, ConfirmButton, Empty, ErrorNote, PageHeader } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 import { useIsAdmin } from "@/components/use-admin";
@@ -17,10 +19,14 @@ export default function Vendas() {
   const [open, setOpen] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<Sale | null>(null);
+  const [editing, setEditing] = useState<Sale | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // Um dia específico (para achar vendas mais antigas e corrigir).
+  const [day, setDay] = useState<string | null>(null);
   const { data, error, reload } = useLoad(() => {
-    const { from, to } = periodRange(period);
+    const { from, to } = day ? dayRange(day) : periodRange(period);
     return store.listSales(from, to);
-  }, [period]);
+  }, [period, day]);
 
   async function cancel(id: string) {
     try {
@@ -52,7 +58,24 @@ export default function Vendas() {
         }
       />
       <ErrorNote message={error ?? actionError} />
-      <PeriodPicker value={period} onChange={setPeriod} />
+      {notice && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-box border border-leaf bg-leaf/10 px-4 py-3">
+          <span>{notice}</span>
+          <button onClick={() => setNotice(null)} className="text-muted" aria-label="Fechar">
+            <IconX className="h-5 w-5" />
+          </button>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <PeriodPicker
+          value={day ? null : period}
+          onChange={(p) => {
+            setDay(null);
+            setPeriod(p);
+          }}
+        />
+        <DayPicker value={day} onChange={setDay} />
+      </div>
 
       {s && (
         <p className="mb-4 text-muted">
@@ -118,8 +141,18 @@ export default function Vendas() {
                         <span className="num">{money(sale.total)}</span>
                       </div>
                     </div>
+                    {cancelled && (
+                      <div className="mt-3">
+                        <Button variant="ghost" className="h-9 text-sm" onClick={() => setEditing(sale)}>
+                          Apagar venda
+                        </Button>
+                      </div>
+                    )}
                     {!cancelled && (
                       <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <Button variant="dark" className="h-9 text-sm" onClick={() => setEditing(sale)}>
+                          Editar venda
+                        </Button>
                         <Button variant="ghost" className="h-9 text-sm" onClick={() => setReceipt(sale)}>
                           Enviar comprovante
                         </Button>
@@ -134,6 +167,18 @@ export default function Vendas() {
             );
           })}
         </ul>
+      )}
+      {editing && (
+        <EditSaleSheet
+          sale={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(msg) => {
+            setEditing(null);
+            setOpen(null);
+            setNotice(msg);
+            reload();
+          }}
+        />
       )}
       {receipt && <ReceiptSheet sale={receipt} onClose={() => setReceipt(null)} />}
     </div>

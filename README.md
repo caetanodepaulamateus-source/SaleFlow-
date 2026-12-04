@@ -5,7 +5,8 @@ Controle de vendas, produtos e clientes. É um site que pode ser instalado na te
 ## O que tem
 
 - **Nova venda:** toque nos produtos, escolha a forma de pagamento (dinheiro, Pix, débito ou crédito), o cliente (opcional) e um desconto. O estoque baixa sozinho. Produto que não está cadastrado também vende: em **Item sem cadastro** (ou quando a busca não acha nada) é só digitar nome e valor, e dá para marcar **Salvar nos meus produtos** para cadastrar ali mesmo.
-- **Vendas:** lista por período, com detalhes. Dá para cancelar uma venda, e os itens voltam para o estoque.
+- **Vendas:** lista por período (ou um dia escolhido no calendário), com detalhes. Dá para cancelar uma venda, e os itens voltam para o estoque.
+- **Editar venda já feita:** em Vendas, abra a venda e toque em **Editar venda** (no Fiado, em **Editar**). Dá para corrigir itens, quantidade, valor, custo, forma de pagamento, data e hora, cliente e desconto, ou apagar a venda de vez. A tela mostra o total, o custo e o lucro de antes e de agora. O estoque acompanha a diferença, os relatórios, as metas e o fiado já mostram o valor novo, e se o caixa daquele dia já foi fechado, o fechamento é refeito.
 - **Produtos:** preço, custo (com a margem calculada) e estoque.
 - **Clientes:** cadastro e histórico de compras.
 - **Relatórios:** faturamento, lucro estimado, ticket médio, faturamento por dia, mais vendidos, divisão por forma de pagamento e exportação em CSV (abre no Excel).
@@ -27,6 +28,10 @@ Para guardar os dados na nuvem, com login e acesso de qualquer aparelho, ligue o
 ## Venda de produto sem cadastro
 
 Já funciona sem fazer nada. Para a venda com item avulso ser gravada de uma vez só (sem risco de ficar pela metade se a internet cair no meio), rode [`supabase/venda-avulsa.sql`](supabase/venda-avulsa.sql) uma vez no SQL Editor do Supabase.
+
+## Editar e apagar vendas
+
+Já funciona sem fazer nada. Para a correção ser gravada de uma vez só (sem risco de ficar pela metade se a internet cair no meio), rode [`supabase/editar-venda.sql`](supabase/editar-venda.sql) uma vez no SQL Editor do Supabase.
 
 ## Cadastro com o e-mail da compra (Kiwify)
 
@@ -89,5 +94,5 @@ npm run build
 ```
 
 - `src/lib/store/`: acesso aos dados. `local.ts` (modo de teste, localStorage) e `supabase.ts` seguem a mesma interface (`Store` em `src/lib/types.ts`).
-- `supabase/schema.sql`: tabelas, regras de acesso (cada usuário só vê os próprios dados) e as funções `create_sale` e `cancel_sale`, que mexem no estoque.
+- `supabase/schema.sql`: tabelas, regras de acesso (cada usuário só vê os próprios dados) e as funções `create_sale`, `cancel_sale`, `update_sale` e `delete_sale`, que mexem no estoque.
 - `src/app/(app)/`: telas do app. `src/app/entrar/`: login.

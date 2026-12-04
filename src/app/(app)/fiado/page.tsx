@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button, Empty, ErrorNote, PageHeader, Sheet } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
+import { EditSaleSheet } from "@/components/edit-sale";
 import { dateTime, dayKey, money } from "@/lib/format";
 import { whatsappLink } from "@/lib/receipt";
 import { store } from "@/lib/store";
@@ -15,6 +16,7 @@ export default function Fiado() {
     return { fiado, phones: new Map(customers.map((c) => [c.id, c.phone])), business: settings.businessName };
   }, []);
   const [paying, setPaying] = useState<Sale | null>(null);
+  const [editing, setEditing] = useState<Sale | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function setPaid(sale: Sale, method: PaidMethod | null) {
@@ -118,6 +120,9 @@ export default function Fiado() {
                       {phone ? "Cobrar no WhatsApp" : "Mandar lembrete"}
                     </Button>
                   </a>
+                  <Button variant="ghost" className="h-9 text-sm" onClick={() => setEditing(sale)}>
+                    Editar
+                  </Button>
                 </div>
               </li>
             );
@@ -162,6 +167,16 @@ export default function Fiado() {
             ))}
           </div>
         </Sheet>
+      )}
+      {editing && (
+        <EditSaleSheet
+          sale={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            reload();
+          }}
+        />
       )}
     </div>
   );
