@@ -557,3 +557,45 @@ Suas vendas ficam guardadas e você tem 7 dias de garantia.', false),
    E'Oi, {nome}! Passando para saber: o que faltou para você continuar com o Anotou? Sua resposta me ajuda muito.', false)
 ) as v(day, channel, subject, body, only_no_sales)
 where not exists (select 1 from message_steps);
+
+-- ---------------------------------------------------------------------------
+-- 6) "Enviar hoje" no app de disparos (WhatsApp com um toque, grátis)
+-- ---------------------------------------------------------------------------
+-- As mensagens de WhatsApp que já chegaram no dia e ainda não saíram. Você abre cada uma
+-- no seu WhatsApp com o texto pronto e, ao enviar, ela sai da lista (e não sai de novo
+-- pelo envio automático, se um dia ele for ligado).
+create or replace function admin_due_whatsapp_list()
+returns table (
+  lead_email text, name text, phone text, business text, step_id uuid, channel text,
+  subject text, body text, trial_day integer, days_left integer, trial_end timestamptz,
+  sales_count bigint, revenue numeric, profit numeric, opt_out_token uuid
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not is_admin() then
+    raise exception 'sem permissão';
+  end if;
+  return query select * from due_messages() d where d.channel = 'whatsapp';
+end;
+$$;
+grant execute on function admin_due_whatsapp_list() to authenticated;
+
+-- Marca como enviada uma mensagem que você mandou do seu WhatsApp.
+create or replace function admin_mark_sent(p_email text, p_step uuid) returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not is_admin() then
+    raise exception 'sem permissão';
+  end if;
+  perform log_message(p_email, p_step, 'whatsapp', true, 'manual');
+end;
+$$;
+grant execute on function admin_mark_sent(text, uuid) to authenticated;
+

@@ -20,7 +20,9 @@ import {
   usedALot,
   VARIABLES,
   whatsappLink,
+  fillMessage,
   type Config,
+  type Due,
   type Followup,
   type Lead,
   type LeadPatch,
@@ -28,8 +30,9 @@ import {
 } from "@/lib/disparos";
 import { supabase } from "@/lib/supabase";
 
-type Tab = "leads" | "mensagens" | "numeros" | "configurar";
+type Tab = "hoje" | "leads" | "mensagens" | "numeros" | "configurar";
 const TABS: { id: Tab; label: string }[] = [
+  { id: "hoje", label: "Enviar hoje" },
   { id: "leads", label: "Leads" },
   { id: "mensagens", label: "Mensagens automáticas" },
   { id: "numeros", label: "Números" },
@@ -99,7 +102,7 @@ function Login() {
 }
 
 function Panel() {
-  const [tab, setTab] = useState<Tab>("leads");
+  const [tab, setTab] = useState<Tab>("hoje");
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -148,11 +151,93 @@ function Panel() {
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 md:px-8">
         <ErrorNote message={error} />
+        {tab === "hoje" && <SendToday onSent={load} />}
         {tab === "leads" && (leads ? <Leads leads={leads} onUpdate={update} onReload={load} /> : <p className="text-muted">Carregando…</p>)}
         {tab === "mensagens" && <Messages />}
         {tab === "numeros" && (leads ? <Numbers leads={leads} /> : <p className="text-muted">Carregando…</p>)}
         {tab === "configurar" && <Settings />}
       </main>
+    </div>
+  );
+}
+
+/* --------------------------- Enviar hoje --------------------------- */
+
+/**
+ * WhatsApp grátis, com um toque: as mensagens automáticas que chegaram no dia aparecem aqui
+ * com o texto pronto. Tocar em "Enviar" abre o seu WhatsApp e tira a mensagem da lista.
+ */
+function SendToday({ onSent }: { onSent: () => void }) {
+  const [list, setList] = useState<Due[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    disparos.dueWhatsapp().then(setList, (e: Error) => setError(e.message));
+  }, []);
+  useEffect(() => {
+    queueMicrotask(load);
+  }, [load]);
+
+  async function done(d: Due) {
+    setList((l) => l?.filter((x) => !(x.lead_email === d.lead_email && x.step_id === d.step_id)) ?? l);
+    try {
+      await disparos.markSent(d.lead_email, d.step_id);
+      onSent();
+    } catch (e) {
+      setError((e as Error).message);
+      load();
+    }
+  }
+
+  return (
+    <div className="max-w-3xl">
+      <ErrorNote message={error} />
+      <p className="mb-4 text-sm text-muted">
+        As mensagens de WhatsApp do dia aparecem aqui sozinhas, para quem está perto do fim do teste (ou já terminou) e ainda não assinou. Toque em{" "}
+        <b className="text-ink">Enviar no WhatsApp</b>: abre o seu WhatsApp com o texto pronto, é só apertar enviar. Os textos e os dias você muda em Mensagens automáticas.
+      </p>
+      {!list ? (
+        <p className="text-muted">Carregando…</p>
+      ) : list.length === 0 ? (
+        <Empty>Nada para enviar agora. Volte amanhã.</Empty>
+      ) : (
+        <ul className="space-y-3">
+          {list.map((d) => {
+            const text = fillMessage(d);
+            const lead = { phone: d.phone } as Lead;
+            return (
+              <li key={d.lead_email + d.step_id} className="rounded-box border border-line bg-card p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <span className="text-[16px] font-bold">{d.name || d.lead_email}</span>{" "}
+                    <span className="text-sm text-muted">
+                      {d.business && `${d.business} · `}
+                      {phoneLabel(d.phone)}
+                    </span>
+                  </div>
+                  <span className={`rounded-full border px-2.5 py-0.5 text-[12.5px] font-bold ${d.trial_day > 30 ? "border-brick/30 bg-brick/5 text-brick" : "border-lime-dark bg-lime text-green"}`}>
+                    {d.trial_day > 30 ? "Teste acabou" : d.days_left <= 1 ? "Último dia" : `Faltam ${d.days_left} dias`}
+                  </span>
+                </div>
+                <p className="mt-2 whitespace-pre-line rounded-box bg-[#e7f6e9] p-3 text-[14.5px] leading-relaxed text-ink">{text}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a
+                    href={whatsappLink(lead, text)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => done(d)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-box bg-[#1f8f4e] px-4 text-sm font-bold text-white hover:bg-[#187540]"
+                  >
+                    <WhatsIcon /> Enviar no WhatsApp
+                  </a>
+                  <Button variant="ghost" className="h-10" onClick={() => done(d)}>
+                    Já enviei / pular
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
@@ -758,8 +843,8 @@ function Settings() {
       <section className="space-y-3">
         <h2 className="font-bold text-green">WhatsApp</h2>
         <p className="text-sm text-muted">
-          O envio usa um WhatsApp não oficial. Para diminuir o risco de bloqueio: use um número só do Anotou, mande pouco por vez e só em horário comercial. Entre uma mensagem e
-          outra o sistema espera de 20 a 45 segundos.
+          Hoje o WhatsApp funciona com um toque, de graça: as mensagens do dia aparecem em <b className="text-ink">Enviar hoje</b>. Se um dia você ligar o envio sozinho
+          (Z-API ou Evolution), estes limites valem: use um número só do Anotou, poucas por vez e só em horário comercial.
         </p>
         <label className="flex items-center gap-2 font-semibold">
           <input type="checkbox" className="h-4 w-4 accent-[#17402f]" checked={cfg.whatsapp_on} onChange={(e) => set({ whatsapp_on: e.target.checked })} />
