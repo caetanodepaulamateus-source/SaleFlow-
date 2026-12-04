@@ -8,7 +8,7 @@
 // No Supabase: Edge Functions > "Deploy a new function" > "Via Editor", nome "disparos",
 // cole este arquivo e publique. Em Settings da função, desligue "Verify JWT".
 // Em Edge Functions > Secrets, crie:
-//   DISPAROS_KEY   uma senha qualquer, longa (vai no link do agendamento)
+//   DISPAROS_KEY   opcional: o agendamento do README usa uma chave que o banco gera sozinho
 //   APP_URL        endereço do app, ex.: https://vendeuanotou.com.br/app/
 //   RESEND_API_KEY chave da conta grátis do Resend (e-mails)
 //   EMAIL_FROM     remetente, ex.: Anotou <oi@vendeuanotou.com.br>
@@ -279,9 +279,15 @@ Deno.serve(async (req) => {
     return manual(req);
   }
   const key = new URL(req.url).searchParams.get("key");
-  if (!key || key !== env("DISPAROS_KEY")) return new Response("chave inválida", { status: 401 });
-
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
+  // Vale a DISPAROS_KEY ou a chave que o próprio banco gerou (tabela disparos_cron, veja o README).
+  let allowed = !!key && !!env("DISPAROS_KEY") && key === env("DISPAROS_KEY");
+  if (!allowed && key) {
+    const { data } = await db.from("disparos_cron").select("key").eq("id", 1).maybeSingle();
+    allowed = !!data && String(data.key) === key;
+  }
+  if (!allowed) return new Response("chave inválida", { status: 401 });
+
   const appUrl = env("APP_URL") || "https://vendeuanotou.com.br/app/";
   const { data: cfgRow } = await db.from("disparos_config").select("*").eq("id", 1).maybeSingle();
   const cfg: Config = {
