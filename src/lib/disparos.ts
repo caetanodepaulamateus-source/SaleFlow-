@@ -64,6 +64,22 @@ export type Config = {
   last_run_note: string;
 };
 
+/** Mensagem de WhatsApp que já chegou no dia e ainda não foi enviada ("Enviar hoje"). */
+export type Due = {
+  lead_email: string;
+  name: string;
+  phone: string;
+  business: string;
+  step_id: string;
+  body: string;
+  trial_day: number;
+  days_left: number;
+  trial_end: string;
+  sales_count: number;
+  revenue: number;
+  profit: number;
+};
+
 export type LeadPatch = Partial<Pick<Lead, "followup" | "next_contact" | "notes" | "paused">>;
 
 /** Situação da pessoa: em teste, teste acabou ou já assinou. */
@@ -138,6 +154,29 @@ export function manualMessage(l: Lead) {
   return `Oi, ${nome}! Aqui é o Mateus, do Anotou. Tudo certo com o app?`;
 }
 
+const APP_URL = "https://vendeuanotou.com.br/app/";
+const CHECKOUT_ANUAL = "https://pay.kiwify.com.br/n3Nz5e0";
+const CHECKOUT_SEMESTRAL = "https://pay.kiwify.com.br/10Kdnes";
+const brl = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Troca {nome}, {vendas} etc. pelos dados da pessoa (igual ao envio automático). */
+export function fillMessage(d: Due) {
+  const withEmail = (url: string) => `${url}?email=${encodeURIComponent(d.lead_email)}`;
+  const vars: Record<string, string> = {
+    nome: d.name.trim().split(/\s+/)[0] || "tudo bem",
+    negocio: d.business || "seu negócio",
+    dias: String(d.days_left),
+    fim: new Date(d.trial_end).toLocaleDateString("pt-BR"),
+    vendas: String(d.sales_count),
+    faturamento: brl(d.revenue),
+    lucro: brl(d.profit),
+    link: APP_URL,
+    link_anual: withEmail(CHECKOUT_ANUAL),
+    link_semestral: withEmail(CHECKOUT_SEMESTRAL),
+  };
+  return d.body.replace(/\{(\w+)\}/g, (all, k: string) => vars[k.toLowerCase()] ?? all);
+}
+
 export function exportLeads(leads: Lead[]) {
   const head = ["nome", "whatsapp", "email", "negocio", "o_que_vende", "situacao", "inicio_teste", "fim_teste", "vendas_anotadas", "dias_com_venda", "produtos", "ultimo_acesso", "contato", "proximo_contato", "anotacoes", "aceitou_mensagens"];
   const rows = leads.map((l) => [
@@ -184,6 +223,10 @@ export type DisparosApi = {
   steps(): Promise<Step[]>;
   saveStep(step: Omit<Step, "id"> & { id?: string }): Promise<Step>;
   deleteStep(id: string): Promise<void>;
+  /** WhatsApp que já chegou no dia e ainda não saiu. */
+  dueWhatsapp(): Promise<Due[]>;
+  /** Marca como enviada (você mandou do seu WhatsApp). */
+  markSent(email: string, stepId: string): Promise<void>;
   /** Libera (ou renova) o acesso da conta do teste: para quem pagou com outro e-mail. Devolve até quando. */
   grantAccess(email: string, months: 12 | 6): Promise<string>;
   config(): Promise<Config>;
@@ -223,6 +266,13 @@ function supabaseApi(): DisparosApi {
     },
     async deleteStep(id) {
       check(await db.from("message_steps").delete().eq("id", id));
+    },
+    async dueWhatsapp() {
+      const rows = check(await db.rpc("admin_due_whatsapp_list")) as Due[];
+      return rows.map((r) => ({ ...r, sales_count: Number(r.sales_count), revenue: Number(r.revenue), profit: Number(r.profit) }));
+    },
+    async markSent(email, stepId) {
+      check(await db.rpc("admin_mark_sent", { p_email: email, p_step: stepId }));
     },
     async grantAccess(email, months) {
       return check(await db.rpc("grant_access", { customer_email: email, months })) as string;
@@ -299,6 +349,7 @@ const SAMPLE_STEPS: Step[] = [
 function demoApi(): DisparosApi {
   let leads = SAMPLE_LEADS.map((l) => ({ ...l }));
   let steps = SAMPLE_STEPS.map((s) => ({ ...s }));
+  const sent = new Set<string>();
   let cfg: Config = {
     whatsapp_on: true,
     email_on: true,
@@ -327,6 +378,37 @@ function demoApi(): DisparosApi {
     },
     async deleteStep(id) {
       steps = steps.filter((s) => s.id !== id);
+    },
+    async dueWhatsapp() {
+      const pick = (email: string, stepId: string, revenue: number, profit: number): Due => {
+        const l = leads.find((x) => x.email === email)!;
+        const st = steps.find((x) => x.id === stepId)!;
+        const now = Date.now();
+        return {
+          lead_email: l.email,
+          name: l.name,
+          phone: l.phone,
+          business: l.business,
+          step_id: st.id,
+          body: st.body,
+          // No exemplo, a pessoa está exatamente no dia da mensagem.
+          trial_day: st.day,
+          days_left: Math.max(0, 30 - st.day),
+          trial_end: new Date(now + (30 - st.day) * DAY).toISOString(),
+          sales_count: l.sales_count,
+          revenue,
+          profit,
+        };
+      };
+      return [
+        pick("ana.doces@gmail.com", "s7", 3180, 1844.4),
+        pick("carla.semijoias@gmail.com", "s9", 2410, 1350),
+        pick("joao.roupas@hotmail.com", "s4", 1520, 760),
+        pick("marcos.cel@gmail.com", "s2", 0, 0),
+      ].filter((d) => !sent.has(`${d.lead_email}|${d.step_id}`));
+    },
+    async markSent(email, stepId) {
+      sent.add(`${email}|${stepId}`);
     },
     async grantAccess(email, months) {
       const until = iso(months * 30.4);

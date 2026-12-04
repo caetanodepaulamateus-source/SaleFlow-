@@ -169,7 +169,8 @@ Deno.serve(async (req) => {
   const notes: string[] = [];
 
   // E-mails: manda todos os que chegaram no dia.
-  if (cfg.email_on) {
+  // Sem RESEND_API_KEY o e-mail fica desligado (nada é tentado nem marcado como erro).
+  if (cfg.email_on && env("RESEND_API_KEY")) {
     for (const d of due.filter((x) => x.channel === "email")) {
       const link = `${appUrl}?utm_source=email&utm_campaign=teste-dia-${d.trial_day}`;
       const optOut = `${appUrl}?sair=${d.opt_out_token}`;
@@ -189,7 +190,12 @@ Deno.serve(async (req) => {
   const hour = hourInBrazil();
   const inHours = hour >= cfg.start_hour && hour < cfg.end_hour;
   const pending = due.filter((x) => x.channel === "whatsapp");
-  if (cfg.whatsapp_on && inHours && pending.length) {
+  // Sem Z-API nem Evolution configuradas, o WhatsApp fica no modo manual: as mensagens
+  // aparecem em "Enviar hoje" no app de disparos e você manda com um toque, do seu WhatsApp.
+  const waAuto = !!(env("ZAPI_INSTANCE") || env("EVOLUTION_URL"));
+  if (!waAuto) {
+    if (pending.length) notes.push(`WhatsApp: ${pending.length} na lista "Enviar hoje"`);
+  } else if (cfg.whatsapp_on && inHours && pending.length) {
     const { count } = await db
       .from("lead_messages")
       .select("id", { count: "exact", head: true })
@@ -210,7 +216,7 @@ Deno.serve(async (req) => {
       }
     }
     if (room === 0) notes.push("WhatsApp: limite do dia atingido");
-  } else if (pending.length && !inHours) {
+  } else if (pending.length && cfg.whatsapp_on && !inHours) {
     notes.push("WhatsApp: fora do horário, fica para depois");
   }
 
