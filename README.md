@@ -67,7 +67,7 @@ Já funciona sem fazer nada. Para a venda com item avulso ser gravada de uma vez
 
 Para as mensagens automáticas e o **Disparo agora** saírem sozinhos, o número do Anotou fica conectado numa Evolution API (grátis), igual ao WhatsApp Web. Ela roda no plano grátis do Render e guarda a sessão no seu próprio banco do Supabase, então não tem custo.
 
-1. **Servidor:** crie uma conta grátis em [render.com](https://render.com) > **New** > **Web Service** > **Existing image** e use a imagem `evoapicloud/evolution-api:v2.2.3`. Plano **Free**. Em **Environment**, crie:
+1. **Servidor:** crie uma conta grátis em [render.com](https://render.com) > **New** > **Web Service** > **Existing image** e use a imagem `evoapicloud/evolution-api:v2.3.7` (não use 2.4 ou mais nova: exige licença; a 2.2.3 não gera QR Code). Plano **Free**. Em **Environment**, crie:
    ```
    AUTHENTICATION_API_KEY   uma senha longa qualquer (é a EVOLUTION_KEY)
    SERVER_URL               o endereço que o Render der, ex.: https://anotou-whats.onrender.com
