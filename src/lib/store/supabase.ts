@@ -271,7 +271,9 @@ export function supabaseStore(db: SupabaseClient): Store {
             created_at: s.createdAt,
           };
         });
-        const ids = (check(await db.from("sales").insert(saleRows).select("id")) as any[]).map((r) => r.id as string);
+        const inserted = await db.from("sales").insert(saleRows).select("id");
+        if (inserted.error && /sales_payment_check/.test(inserted.error.message)) throw new Error(FIADO_HELP);
+        const ids = (check(inserted) as any[]).map((r) => r.id as string);
         const itemRows = batch.flatMap((s, n) =>
           s.items.map((i) => ({
             sale_id: ids[n],
