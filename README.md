@@ -48,12 +48,7 @@ Já funciona sem fazer nada. Para a venda com item avulso ser gravada de uma vez
    1. **E-mail:** crie uma conta grátis no [Resend](https://resend.com), confirme o domínio `vendeuanotou.com.br` (eles mostram os registros para colocar no seu provedor de domínio) e copie a chave da API.
    2. **WhatsApp (não oficial):** use um número só do Anotou, nunca o seu pessoal. Conecte esse número na Z-API (paga, mensalidade fixa) ou numa Evolution API (grátis, precisa de um servidor). Há risco de o WhatsApp bloquear o número; por isso o envio é lento, em horário comercial e com limite por dia (ajustável em Disparos > Configurar).
    3. No Supabase, em **Edge Functions**, publique [`supabase/functions/disparos/index.ts`](supabase/functions/disparos/index.ts) com o nome `disparos` (desligue "Verify JWT") e crie os segredos listados no topo do arquivo.
-   4. Para rodar a cada 10 minutos: em **Database > Extensions** ligue `pg_cron` e `pg_net`, e rode no SQL Editor (troque o projeto e a chave):
-      ```sql
-      select cron.schedule('disparos', '*/10 * * * *', $$
-        select net.http_post(url := 'https://SEU-PROJETO.supabase.co/functions/v1/disparos?key=SUA-DISPAROS_KEY')
-      $$);
-      ```
+   4. Para rodar a cada 10 minutos, rode no SQL Editor o [`supabase/agendamento.sql`](supabase/agendamento.sql) (troque o endereço do projeto se for outro). Ele liga `pg_cron` e `pg_net` e cria uma chave secreta sozinho, então não precisa digitar senha.
    As mensagens só vão para quem marcou no cadastro que aceita receber avisos, e param quando a pessoa assina. Nos e-mails vai um link para sair da lista.
 6. **Testar antes de divulgar** (com um e-mail seu que ainda não tem conta e o seu WhatsApp):
    1. Crie a conta no app pelo botão "Testar 30 dias grátis", marcando a caixinha de avisos. Ela aparece no app de disparos.
