@@ -87,6 +87,8 @@ export default function EntrarPage() {
   const locked = purchase === "achou";
   /** E-mail sem compra: o cadastro é só para quem já pagou. */
   const [noPurchase, setNoPurchase] = useState<string | null>(null);
+  /** Esse e-mail ou WhatsApp já fez o teste grátis. */
+  const [trialUsed, setTrialUsed] = useState<string | null>(null);
 
   const go = (m: Mode) => {
     setMode(m);
@@ -94,6 +96,7 @@ export default function EntrarPage() {
     setError(null);
     setInfo(null);
     setNoPurchase(null);
+    setTrialUsed(null);
   };
 
   async function login(e: React.FormEvent) {
@@ -121,10 +124,22 @@ export default function EntrarPage() {
     e.preventDefault();
     setError(null);
     setNoPurchase(null);
+    setTrialUsed(null);
     if (password.length < 6) return setError("A senha precisa ter pelo menos 6 caracteres.");
     if (phone.replace(/\D/g, "").length < 10) return setError("Coloque seu WhatsApp com DDD.");
-    // A checagem de compra fica só no banco (trava no cadastro), para ninguém
-    // conseguir consultar quais e-mails compraram. Quem não comprou vê o aviso no signUp.
+    // Pergunta ao banco se dá para começar o teste (um teste por e-mail e por WhatsApp).
+    // A resposta não diz se o e-mail comprou: isso fica só na trava do cadastro.
+    if (supabase) {
+      setBusy(true);
+      const { data, error } = await supabase.rpc("signup_check", { p_email: email.trim(), p_phone: phone });
+      setBusy(false);
+      // Sem o teste-gratis.sql instalado a função não existe: segue como antes.
+      if (!error) {
+        if (data === "TESTE_JA_USADO") return setTrialUsed(email.trim().toLowerCase());
+        if (data === "EMAIL_TEMPORARIO") return setError("Esse tipo de e-mail temporário não vale para o teste. Use o seu e-mail de sempre.");
+        if (data === "SEM_WHATSAPP") return setError("Coloque seu WhatsApp com DDD.");
+      }
+    }
     setStep(2);
   }
 
@@ -152,6 +167,7 @@ export default function EntrarPage() {
         return setInfo("Você já tem conta com esse e-mail. É só entrar com sua senha.");
       }
       // O banco recusou: não há compra com esse e-mail.
+      if (/TESTE_JA_USADO/.test(error.message)) return setTrialUsed(email.trim().toLowerCase());
       if (/database error saving new user|SEM_COMPRA/i.test(error.message)) {
         return setNoPurchase(email.trim().toLowerCase());
       }
@@ -193,6 +209,7 @@ export default function EntrarPage() {
       {error && <Notice kind="erro">{error}</Notice>}
       {info && <Notice kind="ok">{info}</Notice>}
       {mode === "criar" && noPurchase && <NoPurchase email={noPurchase} />}
+      {mode === "criar" && trialUsed && <TrialUsed email={trialUsed} onLogin={() => go("entrar")} />}
 
       {mode === "entrar" && (
         <form onSubmit={login} className="space-y-4">
@@ -362,17 +379,60 @@ export default function EntrarPage() {
   );
 }
 
+/** Aviso para quem já fez o teste grátis (mesmo e-mail ou mesmo WhatsApp), com os planos. */
+function TrialUsed({ email, onLogin }: { email: string; onLogin: () => void }) {
+  return (
+    <div className="mb-5 rounded-[12px] border-[1.5px] border-green/40 bg-lime/15 p-4">
+      <p className="font-bold text-green">Você já usou o teste grátis</p>
+      <p className="mt-1 text-sm text-ink/80">
+        Este e-mail ou este WhatsApp já fez os 30 dias grátis. Suas vendas continuam guardadas na conta do teste.
+      </p>
+      <ul className="mt-3 space-y-1 text-sm text-ink/80">
+        <li>
+          • Já tem conta?{" "}
+          <button type="button" onClick={onLogin} className="font-semibold text-green underline">
+            Entre com ela
+          </button>{" "}
+          e escolha um plano para continuar.
+        </li>
+        <li>• Já pagou? Crie a conta com o mesmo e-mail da compra.</li>
+      </ul>
+      <p className="mt-3 text-sm font-semibold text-green">Para continuar usando, escolha um plano:</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <a
+          href={withEmail(CHECKOUT.anual, email)}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-[10px] bg-green px-3 py-2.5 text-center text-sm font-bold text-lime"
+        >
+          Anual
+          <span className="block text-[12px] font-medium text-paper/80">R$ 478,80</span>
+        </a>
+        <a
+          href={withEmail(CHECKOUT.semestral, email)}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-[10px] border-[1.5px] border-green px-3 py-2.5 text-center text-sm font-bold text-green"
+        >
+          Semestral
+          <span className="block text-[12px] font-medium text-muted">R$ 299,40</span>
+        </a>
+      </div>
+    </div>
+  );
+}
+
 /** Aviso para quem tentou criar conta sem ter comprado, com os botões dos planos. */
 function NoPurchase({ email }: { email: string }) {
   return (
     <div className="mb-5 rounded-[12px] border-[1.5px] border-brick/40 bg-brick/5 p-4">
-      <p className="font-bold text-brick">Não achamos uma compra com este e-mail</p>
+      <p className="font-bold text-brick">Não deu para criar a conta com este e-mail</p>
       <p className="mt-1 text-sm text-ink/80">
         <b className="break-all">{email}</b>
-        <br />A conta só pode ser criada com o mesmo e-mail usado na compra.
       </p>
       <ul className="mt-3 space-y-1 text-sm text-ink/80">
-        <li>• Acabou de pagar? Espere 1 minuto e toque em Continuar de novo.</li>
+        <li>• Este e-mail ou WhatsApp pode já ter usado o teste grátis.</li>
+        <li>• Acabou de pagar? Espere 1 minuto e tente de novo.</li>
         <li>• Pagou com outro e-mail? Use aquele e-mail aqui.</li>
       </ul>
       <p className="mt-3 text-sm font-semibold text-green">Ainda não comprou? Escolha um plano:</p>

@@ -97,5 +97,11 @@ Deno.serve(async (req) => {
     ({ error } = await db.from("subscriptions").upsert(row, { onConflict: "email" }));
   }
   if (error) return new Response(error.message, { status: 500 });
+
+  // Teste grátis: se a pessoa pagou com outro e-mail, libera a conta do teste quando o
+  // WhatsApp da compra é o mesmo do cadastro. Sem o teste-gratis.sql, a função não existe e nada muda.
+  const phone = str(get(order, "Customer", "mobile") ?? get(order, "Customer", "phone"));
+  await db.rpc("link_purchase_to_trial", { p_buyer: email, p_phone: phone });
+
   return new Response("ok");
 });

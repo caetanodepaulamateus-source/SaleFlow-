@@ -39,6 +39,8 @@ export type Lead = {
   last_sale_at: string | null;
   messages_sent: number;
   last_message_at: string | null;
+  /** E-mail usado na compra, quando é diferente do e-mail do teste (ligado pelo WhatsApp). */
+  paid_email?: string | null;
 };
 
 export type Step = {
@@ -182,6 +184,8 @@ export type DisparosApi = {
   steps(): Promise<Step[]>;
   saveStep(step: Omit<Step, "id"> & { id?: string }): Promise<Step>;
   deleteStep(id: string): Promise<void>;
+  /** Libera (ou renova) o acesso da conta do teste: para quem pagou com outro e-mail. Devolve até quando. */
+  grantAccess(email: string, months: 12 | 6): Promise<string>;
   config(): Promise<Config>;
   saveConfig(c: Partial<Config>): Promise<void>;
 };
@@ -219,6 +223,9 @@ function supabaseApi(): DisparosApi {
     },
     async deleteStep(id) {
       check(await db.from("message_steps").delete().eq("id", id));
+    },
+    async grantAccess(email, months) {
+      return check(await db.rpc("grant_access", { customer_email: email, months })) as string;
     },
     async config() {
       return check(await db.from("disparos_config").select("*").eq("id", 1).single()) as Config;
@@ -320,6 +327,11 @@ function demoApi(): DisparosApi {
     },
     async deleteStep(id) {
       steps = steps.filter((s) => s.id !== id);
+    },
+    async grantAccess(email, months) {
+      const until = iso(months * 30.4);
+      leads = leads.map((l) => (l.email === email ? { ...l, sub_status: "ativa", sub_plan: months === 12 ? "anual" : "semestral" } : l));
+      return until;
     },
     async config() {
       return { ...cfg };

@@ -148,7 +148,7 @@ function Panel() {
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 md:px-8">
         <ErrorNote message={error} />
-        {tab === "leads" && (leads ? <Leads leads={leads} onUpdate={update} /> : <p className="text-muted">Carregando…</p>)}
+        {tab === "leads" && (leads ? <Leads leads={leads} onUpdate={update} onReload={load} /> : <p className="text-muted">Carregando…</p>)}
         {tab === "mensagens" && <Messages />}
         {tab === "numeros" && (leads ? <Numbers leads={leads} /> : <p className="text-muted">Carregando…</p>)}
         {tab === "configurar" && <Settings />}
@@ -191,7 +191,7 @@ function urgency(l: Lead) {
   return contact + 10000;
 }
 
-function Leads({ leads, onUpdate }: { leads: Lead[]; onUpdate: (email: string, p: LeadPatch) => void }) {
+function Leads({ leads, onUpdate, onReload }: { leads: Lead[]; onUpdate: (email: string, p: LeadPatch) => void; onReload: () => void }) {
   const [filter, setFilter] = useState<Filter>("todos");
   const [q, setQ] = useState("");
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, leads.filter(f.test).length])), [leads]);
@@ -241,7 +241,7 @@ function Leads({ leads, onUpdate }: { leads: Lead[]; onUpdate: (email: string, p
       ) : (
         <ul className="space-y-3">
           {shown.map((l) => (
-            <LeadCard key={l.email} lead={l} onUpdate={(p) => onUpdate(l.email, p)} />
+            <LeadCard key={l.email} lead={l} onUpdate={(p) => onUpdate(l.email, p)} onReload={onReload} />
           ))}
         </ul>
       )}
@@ -255,7 +255,7 @@ function badgeClass(kind: ReturnType<typeof situation>["kind"], urgent: boolean)
   return urgent ? "bg-lime text-green border-lime-dark" : "bg-card text-green border-line";
 }
 
-function LeadCard({ lead: l, onUpdate }: { lead: Lead; onUpdate: (p: LeadPatch) => void }) {
+function LeadCard({ lead: l, onUpdate, onReload }: { lead: Lead; onUpdate: (p: LeadPatch) => void; onReload: () => void }) {
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState(l.notes);
   const s = situation(l);
@@ -361,6 +361,8 @@ function LeadCard({ lead: l, onUpdate }: { lead: Lead; onUpdate: (p: LeadPatch) 
                   ? "Não aceitou mensagens automáticas no cadastro (só contato manual)"
                   : `${l.messages_sent} enviadas${l.last_message_at ? `, última ${ago(l.last_message_at)}` : ""}`}
             </Info>
+            {l.paid_email && <Info label="Pagou com o e-mail">{l.paid_email} (ligado pelo WhatsApp)</Info>}
+            {s.kind !== "assinou" && <GrantButtons email={l.email} onDone={onReload} />}
             {l.consent && !l.opted_out && s.kind !== "assinou" && (
               <label className="flex items-center gap-2 pt-1 font-semibold">
                 <input type="checkbox" className="h-4 w-4 accent-[#17402f]" checked={l.paused} onChange={(e) => onUpdate({ paused: e.target.checked })} />
@@ -371,6 +373,53 @@ function LeadCard({ lead: l, onUpdate }: { lead: Lead; onUpdate: (p: LeadPatch) 
         </div>
       )}
     </li>
+  );
+}
+
+/** Para quem pagou com outro e-mail (ou combinou com você): libera a conta do teste na hora. */
+function GrantButtons({ email, onDone }: { email: string; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirm, setConfirm] = useState<12 | 6 | null>(null);
+  async function grant(months: 12 | 6) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const until = await disparos.grantAccess(email, months);
+      setMsg({ ok: true, text: `Liberado até ${new Date(until).toLocaleDateString("pt-BR")}. A pessoa já pode usar.` });
+      onDone();
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    }
+    setBusy(false);
+    setConfirm(null);
+  }
+  return (
+    <div className="rounded-box border border-dashed border-line p-3">
+      <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">Pagou com outro e-mail?</div>
+      <p className="mt-0.5 text-[13px] text-muted">Confira o pagamento na Kiwify e libere esta conta:</p>
+      {confirm ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold">Liberar {confirm === 12 ? "12 meses" : "6 meses"}?</span>
+          <Button variant="primary" disabled={busy} onClick={() => grant(confirm)} className="h-9">
+            {busy ? "Liberando…" : "Sim, liberar"}
+          </Button>
+          <Button variant="ghost" onClick={() => setConfirm(null)} className="h-9">
+            Cancelar
+          </Button>
+        </div>
+      ) : (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button variant="ghost" className="h-9" onClick={() => setConfirm(12)}>
+            Liberar anual (12 meses)
+          </Button>
+          <Button variant="ghost" className="h-9" onClick={() => setConfirm(6)}>
+            Liberar semestral (6 meses)
+          </Button>
+        </div>
+      )}
+      {msg && <p className={`mt-2 text-sm ${msg.ok ? "text-leaf" : "text-brick"}`}>{msg.text}</p>}
+    </div>
   );
 }
 

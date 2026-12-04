@@ -27,16 +27,27 @@ $$;
 revoke execute on function purchase_ok(text) from public, anon, authenticated;
 
 -- 2) A trava de verdade: o banco recusa criar o usuário se não houver compra.
+--    Com o teste grátis instalado (teste-gratis.sql), aceita também quem ainda não fez o teste.
+--    Os dois arquivos usam a mesma regra, então a ordem em que forem rodados não importa.
 create or replace function block_signup_without_purchase() returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  r text;
 begin
-  if not purchase_ok(new.email) then
-    raise exception 'SEM_COMPRA: nenhuma compra aprovada para este e-mail';
+  if purchase_ok(new.email) then
+    return new;
   end if;
-  return new;
+  if to_regprocedure('public.signup_status(text, text)') is not null then
+    execute 'select public.signup_status($1, $2)' into r using new.email, new.raw_user_meta_data ->> 'phone';
+    if r = 'ok' then
+      return new;
+    end if;
+    raise exception '%: cadastro recusado', r;
+  end if;
+  raise exception 'SEM_COMPRA: nenhuma compra aprovada para este e-mail';
 end;
 $$;
 

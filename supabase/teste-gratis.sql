@@ -3,8 +3,13 @@
 -- Supabase em "SQL Editor" > "New query" e clique em "Run". Pode rodar mais de uma vez.
 --
 -- O que muda:
--- 1) Qualquer pessoa cria a conta sem pagar e ganha 30 dias de teste (um teste por e-mail).
---    Quem já pagou continua igual. A trava "só quem pagou" é desligada.
+-- 1) Qualquer pessoa cria a conta sem pagar e ganha 30 dias de teste. Quem já pagou continua
+--    igual. A trava do cadastro passa a aceitar: quem pagou OU quem ainda não fez o teste.
+--    (Funciona junto com o so-quem-pagou.sql, em qualquer ordem.)
+-- 1b) Um teste por pessoa: o mesmo WhatsApp ou o mesmo e-mail (inclusive com pontos ou "+algo"
+--    no Gmail) não ganha outro teste. E-mails temporários também não.
+-- 1c) Pagou na Kiwify com outro e-mail: a conta do teste é liberada sozinha se o WhatsApp da
+--    compra for o mesmo do cadastro. Se não for, você libera com um toque no app de disparos.
 -- 2) Quem está em teste vira um "lead" (nome, WhatsApp, e-mail, negócio, datas do teste),
 --    que você acompanha no app de disparos (endereço do app + /disparos).
 -- 3) As mensagens automáticas (e-mail e WhatsApp) ficam em "message_steps" e o que já foi
@@ -34,6 +39,59 @@ create table if not exists leads (
   opt_out_token uuid not null default gen_random_uuid(),
   created_at timestamptz not null default now()
 );
+
+-- Para achar a mesma pessoa com e-mail ou WhatsApp escrito de outro jeito.
+-- E-mail: minúsculo, sem "+algo" e, no Gmail, sem pontos (ana.silva+1@gmail.com = anasilva@gmail.com).
+create or replace function normalize_email(e text) returns text
+language sql
+immutable
+as $$
+  select case
+           when d in ('gmail.com', 'googlemail.com') then replace(split_part(l, '+', 1), '.', '') || '@gmail.com'
+           else split_part(l, '+', 1) || '@' || d
+         end
+  from (select split_part(lower(trim(coalesce(e, ''))), '@', 1) as l,
+               split_part(lower(trim(coalesce(e, ''))), '@', 2) as d) x;
+$$;
+
+-- WhatsApp: DDD + últimos 8 dígitos (assim "+55 (11) 9 8888-7777" e "11 8888-7777" batem).
+create or replace function phone_key(p text) returns text
+language sql
+immutable
+as $$
+  select case
+           when length(d) >= 10 then left(d, 2) || right(d, 8)
+           else ''
+         end
+  from (
+    select case when length(x) in (12, 13) and x like '55%' then substr(x, 3) else x end as d
+    from (select regexp_replace(coalesce(p, ''), '\D', '', 'g') as x) y
+  ) z;
+$$;
+
+-- Domínios de e-mail temporário (descartável), que não ganham teste.
+create or replace function is_disposable_email(e text) returns boolean
+language sql
+immutable
+as $$
+  select split_part(lower(trim(coalesce(e, ''))), '@', 2) in (
+    'mailinator.com', 'yopmail.com', 'guerrillamail.com', 'guerrillamail.net', 'sharklasers.com',
+    'temp-mail.org', 'tempmail.com', 'tempmail.net', '10minutemail.com', '10minutemail.net',
+    'throwawaymail.com', 'getnada.com', 'nada.email', 'trashmail.com', 'maildrop.cc',
+    'dispostable.com', 'fakeinbox.com', 'mintemail.com', 'mohmal.com', 'emailondeck.com',
+    'tempr.email', 'discard.email', 'spamgourmet.com', 'mailnesia.com', 'mytemp.email'
+  );
+$$;
+
+alter table leads add column if not exists email_norm text not null default '';
+alter table leads add column if not exists phone_key text not null default '';
+-- E-mail usado na compra, quando é diferente do e-mail do teste.
+alter table leads add column if not exists paid_email text;
+update leads set email_norm = normalize_email(email) where email_norm = '';
+update leads set phone_key = phone_key(phone) where phone_key = '' and phone <> '';
+create index if not exists leads_email_norm on leads (email_norm);
+create index if not exists leads_phone_key on leads (phone_key);
+create index if not exists leads_paid_email on leads (paid_email);
 
 -- Mensagens automáticas. "day" = dia do teste: 1 é o dia do cadastro, 30 é o último dia,
 -- 33 é 3 dias depois de acabar. Só vão para quem ainda não assinou.
@@ -94,8 +152,102 @@ create policy "admin config" on disparos_config for all using (is_admin()) with 
 -- ---------------------------------------------------------------------------
 -- 2) Cadastro livre com 30 dias de teste
 -- ---------------------------------------------------------------------------
--- Desliga a trava "só quem pagou" (so-quem-pagou.sql). Não rode aquele arquivo de novo.
+-- Esse e-mail tem compra válida (ou é você)? Igual ao so-quem-pagou.sql.
+create or replace function purchase_ok(check_email text) returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from subscriptions
+    where email = lower(trim(check_email))
+      and (
+        (status in ('ativa', 'atrasada')
+          and (current_period_end is null or current_period_end + interval '3 days' > now()))
+        or (status = 'cancelada' and current_period_end > now())
+      )
+  ) or exists (select 1 from admins where email = lower(trim(check_email)));
+$$;
+revoke execute on function purchase_ok(text) from public, anon, authenticated;
+
+-- Pode criar a conta? 'ok', ou o motivo:
+--   TESTE_JA_USADO   esse e-mail (ou variação dele) ou esse WhatsApp já fez o teste
+--   EMAIL_TEMPORARIO e-mail descartável
+--   SEM_WHATSAPP     sem WhatsApp com DDD (o teste precisa dele)
+-- Quem pagou (ou foi liberado por você) sempre pode.
+create or replace function signup_status(p_email text, p_phone text) returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  mail text := lower(trim(coalesce(p_email, '')));
+  old_status text;
+begin
+  if purchase_ok(mail) then
+    return 'ok';
+  end if;
+  select status into old_status from subscriptions where email = mail;
+  if old_status = 'teste' then
+    return 'TESTE_JA_USADO';         -- já fez o teste com esse e-mail (e apagou a conta)
+  elsif old_status is not null then
+    return 'ok';                     -- ex-cliente voltando: cria a conta e vê a tela de assinar
+  end if;
+  if is_disposable_email(mail) then
+    return 'EMAIL_TEMPORARIO';
+  end if;
+  if phone_key(p_phone) = '' then
+    return 'SEM_WHATSAPP';
+  end if;
+  if exists (select 1 from leads where email_norm = normalize_email(mail) or phone_key = phone_key(p_phone)) then
+    return 'TESTE_JA_USADO';
+  end if;
+  return 'ok';
+end;
+$$;
+revoke execute on function signup_status(text, text) from public, anon, authenticated;
+
+-- O app pergunta antes de criar a conta, para mostrar o aviso certo.
+-- Só responde "pode" ou o motivo do teste; não diz se o e-mail comprou.
+create or replace function signup_check(p_email text, p_phone text) returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select signup_status(p_email, p_phone);
+$$;
+grant execute on function signup_check(text, text) to anon, authenticated;
+
+-- A trava de verdade, no banco (mesmo nome e mesma regra do so-quem-pagou.sql).
+create or replace function block_signup_without_purchase() returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r text;
+begin
+  if purchase_ok(new.email) then
+    return new;
+  end if;
+  if to_regprocedure('public.signup_status(text, text)') is not null then
+    execute 'select public.signup_status($1, $2)' into r using new.email, new.raw_user_meta_data ->> 'phone';
+    if r = 'ok' then
+      return new;
+    end if;
+    raise exception '%: cadastro recusado', r;
+  end if;
+  raise exception 'SEM_COMPRA: nenhuma compra aprovada para este e-mail';
+end;
+$$;
+
 drop trigger if exists so_quem_pagou on auth.users;
+create trigger so_quem_pagou
+  before insert on auth.users
+  for each row execute function block_signup_without_purchase();
 
 create or replace function start_trial() returns trigger
 language plpgsql
@@ -114,7 +266,7 @@ begin
   values (mail, 'teste', 'teste', now() + interval '30 days', 'teste', now())
   on conflict (email) do nothing;
 
-  insert into leads (email, user_id, name, phone, business, segment, consent, trial_start, trial_end)
+  insert into leads (email, user_id, name, phone, business, segment, consent, trial_start, trial_end, email_norm, phone_key)
   select mail, new.id,
          coalesce(meta->>'name', ''),
          regexp_replace(coalesce(meta->>'phone', ''), '\D', '', 'g'),
@@ -122,7 +274,9 @@ begin
          coalesce(meta->>'segment', ''),
          coalesce(meta->>'consent', '') in ('true', '1'),
          now(),
-         s.current_period_end
+         s.current_period_end,
+         normalize_email(mail),
+         phone_key(meta->>'phone')
   from subscriptions s
   where s.email = mail and s.status = 'teste'
   on conflict (email) do update set user_id = excluded.user_id;
@@ -167,14 +321,15 @@ where u.email is not null
   and not exists (select 1 from admins a where a.email = lower(u.email))
 on conflict (email) do nothing;
 
-insert into leads (email, user_id, name, phone, business, segment, consent, trial_start, trial_end)
+insert into leads (email, user_id, name, phone, business, segment, consent, trial_start, trial_end, email_norm, phone_key)
 select lower(u.email), u.id,
        coalesce(u.raw_user_meta_data->>'name', ''),
        regexp_replace(coalesce(u.raw_user_meta_data->>'phone', ''), '\D', '', 'g'),
        coalesce(u.raw_user_meta_data->>'business_name', ''),
        coalesce(u.raw_user_meta_data->>'segment', ''),
        coalesce(u.raw_user_meta_data->>'consent', '') in ('true', '1'),
-       s.updated_at, s.current_period_end
+       s.updated_at, s.current_period_end,
+       normalize_email(u.email), phone_key(u.raw_user_meta_data->>'phone')
 from auth.users u
 join subscriptions s on s.email = lower(u.email) and s.status = 'teste'
 on conflict (email) do nothing;
@@ -206,6 +361,7 @@ grant execute on function lead_opt_out(uuid) to anon, authenticated;
 -- 3) Painel (só você): leads com quanto usaram o app
 -- ---------------------------------------------------------------------------
 -- Mostra só QUANTO a pessoa usou (vendas anotadas, dias com venda, produtos), nunca valores.
+drop function if exists admin_leads();
 create or replace function admin_leads()
 returns table (
   email text, name text, phone text, business text, segment text, consent boolean,
@@ -213,7 +369,7 @@ returns table (
   followup text, next_contact date, notes text, paused boolean, opted_out boolean,
   created_at timestamptz, sub_status text, sub_plan text,
   sales_count bigint, days_used bigint, products_count bigint, last_sale_at timestamptz,
-  messages_sent bigint, last_message_at timestamptz
+  messages_sent bigint, last_message_at timestamptz, paid_email text
 )
 language plpgsql
 stable
@@ -230,7 +386,7 @@ begin
          l.followup, l.next_contact, l.notes, l.paused, l.opted_out,
          l.created_at, s.status, s.plan,
          coalesce(st.n, 0), coalesce(st.days, 0), coalesce(pr.n, 0), st.last_sale,
-         coalesce(lm.n, 0), lm.last_at
+         coalesce(lm.n, 0), lm.last_at, l.paid_email
   from leads l
   left join subscriptions s on s.email = l.email
   left join lateral (
@@ -248,6 +404,43 @@ begin
 end;
 $$;
 grant execute on function admin_leads() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3b) Pagou com outro e-mail: liga a compra à conta do teste
+-- ---------------------------------------------------------------------------
+-- Chamada pelo kiwify-webhook depois de cada aviso da Kiwify. Liga a compra ao teste quando
+-- o WhatsApp da compra é o mesmo do cadastro (ou o e-mail é o mesmo escrito de outro jeito)
+-- e copia a assinatura (ativa, atrasada, cancelada, reembolsada) para o e-mail do teste.
+create or replace function link_purchase_to_trial(p_buyer text, p_phone text) returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  s subscriptions%rowtype;
+  k text := phone_key(p_phone);
+  n integer;
+begin
+  select * into s from subscriptions where email = lower(trim(p_buyer));
+  if not found then
+    return 0;
+  end if;
+  if s.status = 'ativa' then
+    update leads set paid_email = s.email
+    where paid_email is null and email <> s.email
+      and ((k <> '' and phone_key = k) or email_norm = normalize_email(s.email));
+  end if;
+  update subscriptions t
+     set status = s.status, plan = s.plan, current_period_end = s.current_period_end,
+         kiwify_order_id = s.kiwify_order_id, updated_at = now()
+    from leads l
+   where l.paid_email = s.email and t.email = l.email;
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+revoke execute on function link_purchase_to_trial(text, text) from public, anon, authenticated;
+grant execute on function link_purchase_to_trial(text, text) to service_role;
 
 -- ---------------------------------------------------------------------------
 -- 4) Para a função "disparos": o que precisa ser enviado agora
