@@ -3,6 +3,7 @@
 // Roda sozinha a cada 10 minutos (veja o README, parte "Disparos automáticos").
 // Cada vez que roda, pergunta ao banco o que já chegou no dia (função due_messages)
 // e manda. O que foi enviado fica em "lead_messages", então nada sai duas vezes.
+// Também atende a aba "Disparo agora" do app de disparos (envio na hora, com o login do dono).
 //
 // No Supabase: Edge Functions > "Deploy a new function" > "Via Editor", nome "disparos",
 // cole este arquivo e publique. Em Settings da função, desligue "Verify JWT".
@@ -140,7 +141,73 @@ async function sendWhatsapp(phone: string, text: string) {
   throw new Error("WhatsApp não configurado (Z-API ou Evolution)");
 }
 
+// O app de disparos chama esta função direto do navegador (aba "Disparo agora").
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+/** Chave pública do projeto (a antiga "anon" ou a nova "publishable"). */
+function publicKey() {
+  if (env("SUPABASE_ANON_KEY")) return env("SUPABASE_ANON_KEY");
+  try {
+    return Object.values(JSON.parse(env("SUPABASE_PUBLISHABLE_KEYS") || "{}"))[0] as string;
+  } catch {
+    return "";
+  }
+}
+
+/** Qual WhatsApp está ligado ("" = nenhum). */
+const waProvider = () => (env("ZAPI_INSTANCE") ? "Z-API" : env("EVOLUTION_URL") ? "Evolution" : "");
+
+/**
+ * "Disparo agora": envio na hora, pelo app de disparos, com o login do dono.
+ * Usa o mesmo sendWhatsapp das mensagens automáticas: se o teste chega, as automáticas chegam.
+ *   { action: "status" }                          -> { whatsapp: "Z-API" | "Evolution" | "" }
+ *   { action: "send", phone, text, lead_email? }  -> { ok: true } ou { error }
+ */
+async function manual(req: Request) {
+  const auth = req.headers.get("Authorization") ?? "";
+  const user = createClient(env("SUPABASE_URL"), publicKey(), { global: { headers: { Authorization: auth } } });
+  const { data: admin } = await user.rpc("is_admin");
+  if (admin !== true) return json({ error: "Só a conta do dono do Anotou pode disparar." }, 403);
+
+  let input: { action?: string; phone?: string; text?: string; lead_email?: string };
+  try {
+    input = await req.json();
+  } catch {
+    return json({ error: "Pedido inválido." }, 400);
+  }
+  if (input.action === "status") return json({ whatsapp: waProvider() });
+  if (input.action !== "send") return json({ error: "Ação desconhecida." }, 400);
+
+  const phone = String(input.phone ?? "").replace(/\D/g, "");
+  const text = String(input.text ?? "").trim();
+  if (phone.length < 10) return json({ error: "Número inválido: coloque com DDD." }, 400);
+  if (!text) return json({ error: "Escreva a mensagem." }, 400);
+  if (!waProvider()) return json({ error: "WhatsApp automático ainda não está ligado (falta a Z-API ou a Evolution)." }, 400);
+
+  try {
+    await sendWhatsapp(phone, text);
+  } catch (e) {
+    return json({ error: String((e as Error).message ?? e) }, 502);
+  }
+  // Se foi para um lead, entra no histórico dele (e conta no limite do dia).
+  if (input.lead_email) {
+    const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
+    await db.from("lead_messages").insert({ lead_email: input.lead_email, channel: "whatsapp", status: "enviado", error: "manual" });
+  }
+  return json({ ok: true });
+}
+
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method === "POST" && req.headers.get("Authorization")?.startsWith("Bearer ") && !new URL(req.url).searchParams.get("key")) {
+    return manual(req);
+  }
   const key = new URL(req.url).searchParams.get("key");
   if (!key || key !== env("DISPAROS_KEY")) return new Response("chave inválida", { status: 401 });
 

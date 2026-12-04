@@ -231,7 +231,25 @@ export type DisparosApi = {
   grantAccess(email: string, months: 12 | 6): Promise<string>;
   config(): Promise<Config>;
   saveConfig(c: Partial<Config>): Promise<void>;
+  /** Qual WhatsApp automático está ligado ("" = nenhum; null = função "disparos" não publicada). */
+  sendStatus(): Promise<string | null>;
+  /** "Disparo agora": manda o WhatsApp na hora, pelo mesmo caminho das automáticas. */
+  sendNow(phone: string, text: string, leadEmail?: string): Promise<void>;
 };
+
+/** Lê a mensagem de erro que a função "disparos" devolveu. */
+async function functionError(error: unknown): Promise<Error> {
+  const ctx = (error as { context?: Response }).context;
+  if (ctx && typeof ctx.json === "function") {
+    try {
+      const body = await ctx.json();
+      if (body?.error) return new Error(body.error);
+    } catch {
+      /* resposta sem JSON */
+    }
+  }
+  return new Error((error as Error).message || "Não foi possível falar com a função de disparos.");
+}
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -282,6 +300,15 @@ function supabaseApi(): DisparosApi {
     },
     async saveConfig(c) {
       check(await db.from("disparos_config").update(c).eq("id", 1));
+    },
+    async sendStatus() {
+      const { data, error } = await db.functions.invoke("disparos", { body: { action: "status" } });
+      if (error) return null;
+      return (data?.whatsapp as string) ?? "";
+    },
+    async sendNow(phone, text, leadEmail) {
+      const { error } = await db.functions.invoke("disparos", { body: { action: "send", phone, text, lead_email: leadEmail } });
+      if (error) throw await functionError(error);
     },
   };
 }
@@ -420,6 +447,14 @@ function demoApi(): DisparosApi {
     },
     async saveConfig(c) {
       cfg = { ...cfg, ...c };
+    },
+    async sendStatus() {
+      return "Z-API";
+    },
+    async sendNow(phone, text) {
+      if (phone.replace(/\D/g, "").length < 10) throw new Error("Número inválido: coloque com DDD.");
+      if (!text.trim()) throw new Error("Escreva a mensagem.");
+      await new Promise((r) => setTimeout(r, 700));
     },
   };
 }
