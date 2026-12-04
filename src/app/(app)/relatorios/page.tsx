@@ -8,7 +8,7 @@ import { Button, Empty, ErrorNote, PageHeader, Stat } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 import { dayLabel, money } from "@/lib/format";
 import { byDay, byPayment, summarize, topProducts } from "@/lib/stats";
-import { saveFile } from "@/lib/save-file";
+import { exportCsv } from "@/lib/export-sales";
 import { store } from "@/lib/store";
 import { PAYMENT_LABEL, type Payment, type Sale } from "@/lib/types";
 
@@ -171,29 +171,5 @@ function Report({ sales, from, days }: { sales: Sale[]; from: Date; days: number
         </section>
       </div>
     </div>
-  );
-}
-
-function exportCsv(sales: Sale[]) {
-  const rows = [["data", "cliente", "pagamento", "status", "produto", "quantidade", "preco_unitario", "desconto_venda", "total_venda"]];
-  for (const s of sales) {
-    for (const i of s.items) {
-      rows.push([
-        new Date(s.createdAt).toLocaleString("pt-BR"),
-        s.customerName ?? "",
-        PAYMENT_LABEL[s.payment],
-        s.status,
-        i.productName,
-        String(i.quantity),
-        i.unitPrice.toFixed(2).replace(".", ","),
-        s.discount.toFixed(2).replace(".", ","),
-        s.total.toFixed(2).replace(".", ","),
-      ]);
-    }
-  }
-  // Ponto e vírgula + BOM para abrir certinho no Excel em português.
-  const csv = "﻿" + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(";")).join("\n");
-  saveFile(`vendas-${new Date().toISOString().slice(0, 10)}.csv`, new Blob([csv], { type: "text/csv;charset=utf-8" })).catch(
-    () => {},
   );
 }

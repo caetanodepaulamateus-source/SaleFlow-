@@ -173,6 +173,8 @@ function GoalForm({
 function GoalBoard({ month, goal, p, onEdit }: { month: string; goal: number; p: GoalProgress; onEdit: () => void }) {
   const hit = p.sold >= goal;
   const fill = Math.min(p.pct, 100);
+  // Mesmo tamanho de letra nos 4 números, pelo maior deles (ex.: R$ 1.000.000,00).
+  const fit = Math.max(...[p.remaining, p.perDay, p.forecast, p.elapsed ? p.sold / p.elapsed : 0].map((v) => money(v).length));
   const marker = p.status === "atual" ? (p.elapsed / p.daysInMonth) * 100 : null;
 
   let headline: string;
@@ -219,10 +221,20 @@ function GoalBoard({ month, goal, p, onEdit }: { month: string; goal: number; p:
 
         {p.status === "atual" && !hit && (
           <div className="mt-5 grid gap-2.5 border-t border-line pt-5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
-            <Stat label="Falta" value={money(p.remaining)} />
-            <Stat label="Por dia" value={money(p.perDay)} note={`${p.daysLeft} ${p.daysLeft === 1 ? "dia restante" : "dias restantes"}`} />
-            <Stat label="Previsão do mês" value={money(p.forecast)} note="no ritmo atual" />
-            <Stat label="Média por dia" value={money(p.elapsed ? p.sold / p.elapsed : 0)} />
+            <Stat fit={fit} label="Falta" value={money(p.remaining)} />
+            <Stat fit={fit} label="Por dia" value={money(p.perDay)} note={`${p.daysLeft} ${p.daysLeft === 1 ? "dia restante" : "dias restantes"}`} />
+            {p.sold > 0 ? (
+              <>
+                <Stat fit={fit} label="Previsão do mês" value={money(p.forecast)} note="no ritmo atual" />
+                <Stat fit={fit} label="Média por dia" value={money(p.sold / p.elapsed)} note={`em ${p.elapsed} ${p.elapsed === 1 ? "dia" : "dias"}`} />
+              </>
+            ) : (
+              <>
+                {/* Sem venda no mês ainda: R$ 0,00 aqui parecia erro. */}
+                <Stat fit={fit} label="Previsão do mês" value="—" note="aparece com a 1ª venda" />
+                <Stat fit={fit} label="Média por dia" value="—" note="nenhuma venda no mês" />
+              </>
+            )}
           </div>
         )}
       </section>
@@ -294,8 +306,8 @@ function History({
             <li key={r.m}>
               <button onClick={() => onPick(r.m)} className="w-full py-3 text-left hover:bg-card">
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="font-medium">{monthName(r.m)}</span>
-                  <span className="num text-sm">
+                  <span className="shrink-0 font-medium">{monthName(r.m)}</span>
+                  <span className="num text-right text-sm">
                     <b>{money(r.sold)}</b>
                     {r.goal > 0 && <span className="text-muted"> / {money(r.goal)}</span>}
                   </span>

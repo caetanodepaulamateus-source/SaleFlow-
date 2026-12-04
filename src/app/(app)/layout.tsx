@@ -5,7 +5,7 @@ import { Logo } from "@/components/brand";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/components/auth";
-import { Paywall, useAccess } from "@/components/paywall";
+import { Paywall, TrialBanner, useAccess } from "@/components/paywall";
 import { NewPassword } from "@/components/auth-ui";
 import {
   IconBox,
@@ -22,6 +22,7 @@ import {
 } from "@/components/icons";
 import { store } from "@/lib/store";
 import { rememberPurchase } from "@/lib/purchase";
+import { supabase } from "@/lib/supabase";
 
 const NAV = [
   { href: "/", label: "Início", icon: IconHome },
@@ -42,7 +43,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const { ready, needsLogin, user, recovery } = useAuth();
-  const { access, check } = useAccess(ready && !!user);
+  const { access, trial, check } = useAccess(ready && !!user);
+
+  // "Último acesso" no app de disparos (só quem está em teste aparece lá).
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) supabase?.rpc("touch_lead").then(() => {}, () => {});
+  }, [userId]);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -55,7 +62,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
   if (user && recovery) return <NewPassword />;
   if (user && access === "blocked") {
-    return <Paywall email={user.email ?? ""} onRetry={check} />;
+    return <Paywall email={user.email ?? ""} trial={trial} onRetry={check} />;
   }
 
   return (
@@ -102,7 +109,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
+      <div className="min-w-0 flex-1">
+      {user && trial && !trial.ended && <TrialBanner trial={trial} email={user.email ?? ""} />}
       <main className="pb-nav mx-auto w-full min-w-0 max-w-5xl px-4 pt-5 md:px-8 md:pt-8">{children}</main>
+      </div>
 
       {/* Celular: barra de baixo */}
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:hidden">

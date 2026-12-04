@@ -313,6 +313,11 @@ html[data-mov="on"] .s3::after{animation:resp 8s ease-in-out infinite reverse}
 .plano li::before{content:"✓";color:var(--lim);margin-right:10px}
 .plano .btn{margin-top:auto;justify-content:center;padding:14px}
 .garantia{margin-top:18px;font-size:14px;color:var(--mut);max-width:980px}
+.teste30{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;max-width:980px;margin-bottom:20px;padding:18px 24px;border-color:#d2ec5c66;text-decoration:none;color:var(--txt)}
+.teste30 b{font-weight:500;font-size:18px;color:var(--lim)}
+.teste30 span{flex:1 1 260px;font-size:14px;color:var(--mut)}
+.teste30 i{font-style:normal;font-weight:500;font-size:15px;color:var(--lim);white-space:nowrap}
+.teste30:hover{background:#ffffff14}
 
 /* chamada final + rodapé */
 .final{text-align:center;padding:110px 0 40px}
@@ -403,7 +408,7 @@ html[data-mov="off"] [data-rv]{opacity:1;transform:none;transition:none}
 <header class="topo">
   <a class="logo" href="#inicio" aria-label="Anotou"><img src="img/anotou-horizontal-claro.svg" alt="Anotou"></a>
   <nav class="pill" aria-label="Principal"><a href="#inicio" class="on">O app</a><a href="#seu-dia">Seu dia</a><a href="#recursos">Recursos</a><a href="#instalar">Instalar</a><a href="#planos">Planos</a></nav>
-  <div class="topo__d"><a class="ent" href="app/">Entrar</a><button class="btn btn--v" type="button" data-baixar>Baixar app</button><a class="btn" href="#planos">Assinar</a></div>
+  <div class="topo__d"><a class="ent" href="app/">Entrar</a><button class="btn btn--v" type="button" data-baixar>Baixar app</button><a class="btn" href="app/?teste=1#entrar">Testar grátis</a></div>
 </header>
 
 <main>
@@ -412,8 +417,8 @@ html[data-mov="off"] [data-rv]{opacity:1;transform:none;transition:none}
     <p class="eb"><i></i>PARA QUEM VENDE, SEJA O QUE FOR</p>
     <h1>Vendeu,<br><em>anotou.</em></h1>
     <p class="lead">O caderno de vendas do seu negócio, agora no celular. Registre cada venda em segundos, mande o comprovante pelo WhatsApp e feche o caixa sem fazer conta.</p>
-    <div class="ctas"><a class="btn" href="#planos">Quero o Anotou</a><button class="btn btn--v" type="button" data-baixar>⤓ Baixar o app</button></div>
-    <p class="mini"><span class="seta">↗</span><span>A partir de <b>R$ 1,31 por dia</b> · 7 dias de garantia · Pix ou cartão</span></p>
+    <div class="ctas"><a class="btn" href="app/?teste=1#entrar">Testar 30 dias grátis</a><button class="btn btn--v" type="button" data-baixar>⤓ Baixar o app</button></div>
+    <p class="mini"><span class="seta">↗</span><span><b>30 dias grátis, sem cartão</b> · depois, a partir de R$ 1,31 por dia</span></p>
   </div>
   <div class="selo">
     <div class="orbit" aria-hidden="true"></div>
@@ -509,6 +514,7 @@ html[data-mov="off"] [data-rv]{opacity:1;transform:none;transition:none}
 
 <section id="planos">
   <div class="cab"><div><p class="eb"><i></i>O ANOTOU É O MESMO NOS DOIS</p><h2>Escolha por<br><em>quanto tempo.</em></h2></div><p class="cab__t">Os dois planos têm tudo liberado. A diferença é só o tempo e quanto você economiza.</p></div>
+  <a class="teste30 glass" href="app/?teste=1#entrar"><b>Comece com 30 dias grátis</b><span>Sem cartão. Use tudo e assine só se gostar. Suas vendas ficam guardadas.</span><i>Testar grátis →</i></a>
   <div class="planos">
     <article class="glass plano">
       <p class="cap">SEMESTRAL</p><h3>6 meses de Anotou</h3>
@@ -529,8 +535,8 @@ html[data-mov="off"] [data-rv]{opacity:1;transform:none;transition:none}
 
 <section class="final">
   <h2>Bora largar<br><em>o caderninho?</em></h2>
-  <p>Seu caderno de vendas no celular, a partir de R$ 1,31 por dia. 7 dias de garantia.</p>
-  <a class="btn" href="#planos" style="padding:15px 28px;font-size:16px">Quero o Anotou</a>
+  <p>Seu caderno de vendas no celular. Teste 30 dias grátis, sem cartão. Depois, a partir de R$ 1,31 por dia.</p>
+  <a class="btn" href="app/?teste=1#entrar" style="padding:15px 28px;font-size:16px">Testar 30 dias grátis</a>
 </section>
 </main>
 

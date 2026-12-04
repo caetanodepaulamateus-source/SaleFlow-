@@ -39,3 +39,14 @@ export function forgetPurchase() {
     /* idem */
   }
 }
+
+/** Veio do botão "Testar 30 dias grátis" (link com ?teste=1). */
+export function wantsTrial() {
+  let search = location.search;
+  try {
+    search ||= sessionStorage.getItem(KEY) ?? "";
+  } catch {
+    /* idem */
+  }
+  return new URLSearchParams(search.replace(/^\?/, "")).has("teste");
+}

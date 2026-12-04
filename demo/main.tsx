@@ -17,6 +17,7 @@ import Fiado from "@/app/(app)/fiado/page";
 import Importar from "@/app/(app)/importar/page";
 import { AuthProvider } from "@/components/auth";
 import Entrar from "@/app/entrar/page";
+import { OptOut, optOutToken } from "@/components/opt-out";
 
 const PAGES: Record<string, () => React.ReactNode> = {
   "/": Inicio,
@@ -35,10 +36,12 @@ const PAGES: Record<string, () => React.ReactNode> = {
 
 function App() {
   const path = usePathname();
+  const sair = optOutToken();
   const Page = PAGES[path] ?? Inicio;
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [path]);
+  if (sair) return <OptOut token={sair} />;
   if (path === "/entrar") {
     return (
       <AuthProvider>
