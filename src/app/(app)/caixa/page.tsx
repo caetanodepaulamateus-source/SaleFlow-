@@ -8,7 +8,7 @@ import { addDays, dayKey, fromDayKey, money, startOfDay } from "@/lib/format";
 import { reportImage } from "@/lib/report-image";
 import { summarize } from "@/lib/stats";
 import { store } from "@/lib/store";
-import { PAYMENT_LABEL, type CashClosing, type Payment, type Sale } from "@/lib/types";
+import { emptyTotals, PAID_METHODS, PAYMENT_LABEL, type CashClosing, type Payment, type Sale } from "@/lib/types";
 
 /**
  * Fechar o caixa: registra o fim do dia e gera a imagem do relatório
@@ -18,12 +18,14 @@ export default function Caixa() {
   const today = dayKey();
   const { data, error, reload } = useLoad(async () => {
     const from = startOfDay();
-    const [sales, closings, settings] = await Promise.all([
+    const [sales, closings, settings, fiado] = await Promise.all([
       store.listSales(from, addDays(from, 1)),
       store.listClosings(),
       store.getSettings(),
+      store.listFiado(),
     ]);
-    return { sales, closings, settings };
+    const paidToday = fiado.filter((f) => f.status === "concluida" && f.paidAt && new Date(f.paidAt) >= from);
+    return { sales, closings, settings, paidToday };
   }, []);
   const [sharing, setSharing] = useState<string | null>(null); // dia
   const [busy, setBusy] = useState(false);
@@ -89,6 +91,16 @@ export default function Caixa() {
             </li>
           ))}
         </ul>
+        {data.paidToday.length > 0 && (
+          <p className="mt-3 text-sm text-muted">
+            Fiado recebido hoje (de vendas anteriores):{" "}
+            <b className="num text-ink">{money(data.paidToday.reduce((a, f) => a + f.total, 0))}</b>
+            {" · "}
+            {PAID_METHODS.filter((m) => data.paidToday.some((f) => f.paidWith === m))
+              .map((m) => `${PAYMENT_LABEL[m]} ${money(data.paidToday.filter((f) => f.paidWith === m).reduce((a, f) => a + f.total, 0))}`)
+              .join(" · ")}
+          </p>
+        )}
 
         <div className="mt-5 flex flex-wrap gap-2">
           {closedToday ? (
@@ -164,7 +176,7 @@ export default function Caixa() {
 }
 
 function totalsOf(sales: Sale[]) {
-  const totals: Record<Payment, number> = { dinheiro: 0, pix: 0, debito: 0, credito: 0 };
+  const totals = emptyTotals();
   let count = 0;
   let cancelled = 0;
   for (const s of sales) {

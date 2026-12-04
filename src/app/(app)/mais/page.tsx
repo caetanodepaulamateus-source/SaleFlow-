@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { IconCash, IconChart, IconGear, IconPeople, IconTarget, IconUpload } from "@/components/icons";
+import { IconCash, IconChart, IconFiado, IconGear, IconPeople, IconTarget, IconUpload } from "@/components/icons";
 import { PageHeader } from "@/components/ui";
 import { useIsAdmin } from "@/components/use-admin";
 
 const LINKS = [
+  { href: "/fiado", label: "Fiado", desc: "Quem está devendo, quanto e até quando", icon: IconFiado },
   { href: "/clientes", label: "Clientes", desc: "Cadastro e histórico de compras", icon: IconPeople },
   { href: "/caixa", label: "Fechar caixa", desc: "Fechar o dia e gerar o relatório completo", icon: IconCash },
   { href: "/metas", label: "Metas", desc: "Meta de vendas do mês e quanto falta", icon: IconTarget, IconUpload },

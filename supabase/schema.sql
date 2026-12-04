@@ -31,12 +31,16 @@ create table if not exists sales (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
   customer_id uuid references customers on delete set null,
-  payment text not null check (payment in ('dinheiro', 'pix', 'debito', 'credito')),
+  payment text not null check (payment in ('dinheiro', 'pix', 'debito', 'credito', 'fiado')),
   subtotal numeric(12,2) not null,
   discount numeric(12,2) not null default 0,
   total numeric(12,2) not null,
   status text not null default 'concluida' check (status in ('concluida', 'cancelada')),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- Fiado: até quando vai pagar, quando pagou e como.
+  due_date date,
+  paid_at timestamptz,
+  paid_with text check (paid_with is null or paid_with in ('dinheiro', 'pix', 'debito', 'credito'))
 );
 
 create table if not exists sale_items (

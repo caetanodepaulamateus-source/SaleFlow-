@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Customer, NewSale, Payment, Product, Sale, Store } from "../types";
+import type { Customer, NewSale, PaidMethod, Payment, Product, Sale, Store } from "../types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -47,7 +47,13 @@ const toSale = (r: any): Sale => ({
     unitPrice: Number(i.unit_price),
     unitCost: Number(i.unit_cost),
   })),
+  dueDate: r.due_date ?? null,
+  paidAt: r.paid_at ?? null,
+  paidWith: (r.paid_with as PaidMethod) ?? null,
 });
+
+const FIADO_HELP =
+  "O fiado ainda não foi ligado no banco de dados. No Supabase, rode o arquivo supabase/fiado.sql no SQL Editor.";
 
 export function supabaseStore(db: SupabaseClient): Store {
   return {
@@ -105,27 +111,51 @@ export function supabaseStore(db: SupabaseClient): Store {
           unit_cost: i.productId ? undefined : (i.unitCost ?? 0),
         })),
       });
+      if (res.error && /sales_payment_check/.test(res.error.message)) throw new Error(FIADO_HELP);
+      let id: string;
       if (!res.error) {
-        const saleId = res.data as string;
+        id = res.data as string;
         // Se o banco ainda tem a versão da função que grava custo 0 no item avulso, corrige aqui.
         for (const i of s.items) {
           if (i.productId || !i.unitCost) continue;
           await db
             .from("sale_items")
             .update({ unit_cost: i.unitCost })
-            .eq("sale_id", saleId)
+            .eq("sale_id", id)
             .is("product_id", null)
             .eq("product_name", i.productName.trim())
             .eq("unit_cost", 0);
         }
-        return saleId;
       }
       // Banco ainda com a função antiga (sem item avulso): grava a venda direto nas tabelas.
-      if (s.items.some((i) => !i.productId)) return createSaleDirect(db, s);
-      throw new Error(res.error.message);
+      else if (s.items.some((i) => !i.productId)) id = await createSaleDirect(db, s);
+      else throw new Error(res.error.message);
+      if (s.payment === "fiado" && s.dueDate) {
+        check(await db.from("sales").update({ due_date: s.dueDate }).eq("id", id));
+      }
+      return id;
     },
     async cancelSale(id) {
       check(await db.rpc("cancel_sale", { p_sale_id: id }));
+    },
+
+    async listFiado() {
+      return rows(
+        await db
+          .from("sales")
+          .select("*, customers(name), sale_items(*)")
+          .eq("payment", "fiado")
+          .order("created_at", { ascending: false }),
+      ).map(toSale);
+    },
+    async setFiadoPaid(id, method) {
+      const res = await db
+        .from("sales")
+        .update({ paid_at: method ? new Date().toISOString() : null, paid_with: method })
+        .eq("id", id)
+        .eq("payment", "fiado");
+      if (res.error && /paid_(at|with)/.test(res.error.message)) throw new Error(FIADO_HELP);
+      check(res);
     },
 
     async listClosings() {
@@ -206,7 +236,9 @@ export function supabaseStore(db: SupabaseClient): Store {
             created_at: s.createdAt,
           };
         });
-        const ids = (check(await db.from("sales").insert(saleRows).select("id")) as any[]).map((r) => r.id as string);
+        const inserted = await db.from("sales").insert(saleRows).select("id");
+        if (inserted.error && /sales_payment_check/.test(inserted.error.message)) throw new Error(FIADO_HELP);
+        const ids = (check(inserted) as any[]).map((r) => r.id as string);
         const itemRows = batch.flatMap((s, n) =>
           s.items.map((i) => ({
             sale_id: ids[n],

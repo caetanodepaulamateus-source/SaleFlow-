@@ -9,7 +9,7 @@ import { useIsAdmin } from "@/components/use-admin";
 import { dateTime, money } from "@/lib/format";
 import { summarize } from "@/lib/stats";
 import { store } from "@/lib/store";
-import { PAYMENT_LABEL, type Sale } from "@/lib/types";
+import { paymentText, type Sale } from "@/lib/types";
 import { ReceiptSheet } from "@/components/receipt";
 
 export default function Vendas() {
@@ -81,7 +81,7 @@ export default function Vendas() {
                       {sale.items.map((i) => `${i.quantity}× ${i.productName}`).join(", ")}
                     </div>
                     <div className="text-sm text-muted">
-                      <span className="num">{dateTime(sale.createdAt)}</span> · {PAYMENT_LABEL[sale.payment]}
+                      <span className="num">{dateTime(sale.createdAt)}</span> · {paymentText(sale)}
                       {sale.customerName && ` · ${sale.customerName}`}
                       {cancelled && <span className="ml-1 font-semibold text-brick">· Cancelada</span>}
                     </div>
