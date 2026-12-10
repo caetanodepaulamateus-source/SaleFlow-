@@ -434,7 +434,13 @@ function ConnectWhatsapp() {
     setBusy(true);
     setError(null);
     try {
-      const i = await disparos.waConnect(mode === "codigo" ? number.replace(/\D/g, "") : undefined);
+      const num = mode === "codigo" ? number.replace(/\D/g, "") : undefined;
+      let i = await disparos.waConnect(num);
+      // Na primeira vez o servidor costuma responder antes de ter o QR pronto: tenta de novo sozinho.
+      for (let n = 0; n < 4 && i.state === "connecting" && !i.qr && !i.pairingCode; n++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        i = await disparos.waConnect(num);
+      }
       setInfo(i);
       setQr(i.qr ?? null);
       setCode(i.pairingCode ?? null);
