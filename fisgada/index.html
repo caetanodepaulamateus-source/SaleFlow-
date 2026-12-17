@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08140f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Fisgada</title>
+<meta name="description" content="Câmera com pré-gravação para pescaria: grava o tempo todo e, quando o peixe ataca, salva os segundos de antes e de depois.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#08140f;--ink:#f3f1e6;--mut:#a9b5ad;--acc:#ffd23f;--rec:#ff3b30;--pan:#11241c;--line:#24402f;
+  --sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+#cam{position:fixed;inset:0;background:#000}
+#preview{width:100%;height:100%;object-fit:cover;display:block}
+
+/* Barra de cima */
+#top{position:absolute;inset:0 0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between;
+  padding:calc(var(--sat) + 12px) 14px 30px;background:linear-gradient(#000a,#0000)}
+#pill{display:flex;align-items:center;gap:8px;background:#000a;border-radius:99px;padding:8px 14px;font-weight:700;font-size:15px}
+#dot{width:12px;height:12px;border-radius:50%;background:var(--mut);flex:none}
+.armed #dot{background:var(--acc)}
+.ready #dot{background:#3ddc84}
+.capturing #dot,.saving #dot{background:var(--rec);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+.icon{width:48px;height:48px;border-radius:50%;background:#000a;display:grid;place-items:center;position:relative;flex:none}
+.icon svg{width:24px;height:24px}
+#count{position:absolute;top:-2px;right:-2px;background:var(--acc);color:#111;font-size:12px;font-weight:800;border-radius:99px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
+#count:empty{display:none}
+.tops{display:flex;gap:10px}
+
+/* Botão principal */
+#bottom{position:absolute;inset:auto 0 0;display:flex;flex-direction:column;align-items:center;gap:10px;
+  padding:40px 16px calc(var(--sab) + 22px);background:linear-gradient(#0000,#000c)}
+#fish{position:relative;width:150px;height:150px;border-radius:50%;background:var(--acc);color:#141414;
+  font-weight:900;font-size:30px;letter-spacing:.02em;box-shadow:0 6px 30px #0008;touch-action:manipulation;user-select:none}
+#fish:active{transform:scale(.96)}
+#fish:disabled{opacity:.45}
+.capturing #fish,.saving #fish{background:var(--rec);color:#fff;font-size:22px}
+#ring{position:absolute;inset:-9px;width:168px;height:168px;transform:rotate(-90deg);pointer-events:none}
+#ring circle{fill:none;stroke-width:6}
+#ring .bgc{stroke:#ffffff30}
+#ring .fg{stroke:#fff;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+#hint{font-size:15px;color:var(--ink);text-align:center;text-shadow:0 1px 3px #000;max-width:340px;min-height:2.9em}
+
+/* Tela inicial */
+#start{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:20px;
+  padding:calc(var(--sat) + 24px) 24px calc(var(--sab) + 24px);background:var(--bg);overflow:auto}
+#start h1{font-size:44px;line-height:1.05;margin:0;color:var(--acc)}
+#start[hidden]{display:none}
+#start p{margin:0;color:var(--mut);max-width:30em}
+#start ol{margin:0;padding-left:1.2em;color:var(--ink);display:grid;gap:8px}
+.big{background:var(--acc);color:#141414;font-weight:800;font-size:19px;border-radius:14px;padding:16px 22px;min-height:56px}
+.ghost{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px 16px;min-height:48px;font-weight:600}
+#err{color:#ffb4ab;font-weight:600}
+#err:empty{display:none}
+.scene{width:100%;max-width:420px;height:auto}
+
+/* Painéis */
+.panel{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:5}
+.panel[hidden]{display:none}
+.panel header{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(var(--sat) + 10px) 14px 10px;border-bottom:1px solid var(--line)}
+.panel h2{margin:0;font-size:22px}
+.panel .body{flex:1;overflow:auto;padding:16px 16px calc(var(--sab) + 24px)}
+.field{display:grid;gap:6px;margin-bottom:18px}
+.field label{font-weight:700}
+.field small{color:var(--mut)}
+select{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;min-height:48px;width:100%}
+.check{display:flex;gap:12px;align-items:center;font-weight:700;min-height:44px}
+.check input{width:24px;height:24px;accent-color:var(--acc)}
+.tips{background:var(--pan);border-radius:14px;padding:14px 16px;color:var(--mut);font-size:15px}
+.tips b{color:var(--ink)}
+.tips ul{margin:6px 0 0;padding-left:1.1em;display:grid;gap:6px}
+
+/* Galeria */
+#clips{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.clip{background:var(--pan);border-radius:14px;overflow:hidden}
+.clip video{width:100%;aspect-ratio:16/9;background:#000;display:block;object-fit:contain}
+.clip .meta{padding:10px 12px 0;display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:14px}
+.clip .meta b{color:var(--ink)}
+.clip .acts{display:flex;gap:8px;padding:10px 12px 12px;flex-wrap:wrap}
+.clip .acts button{flex:1 1 auto}
+.clip .del.sure{background:var(--rec);border-color:var(--rec);color:#fff}
+.empty{color:var(--mut);text-align:center;padding:40px 10px}
+
+#toast{position:fixed;left:50%;top:calc(var(--sat) + 76px);transform:translateX(-50%);background:#111e;color:#fff;
+  padding:12px 18px;border-radius:12px;font-weight:600;z-index:9;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+#flash{position:fixed;inset:0;border:10px solid var(--rec);pointer-events:none;opacity:0;z-index:4}
+.capturing #flash{opacity:1}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="cam" class="off">
+  <video id="preview" playsinline muted autoplay></video>
+  <div id="flash"></div>
+
+  <div id="top">
+    <div id="pill"><span id="dot"></span><span id="status">Câmera desligada</span></div>
+    <div class="tops">
+      <button class="icon" id="openGallery" aria-label="Meus vídeos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
+        <span id="count"></span>
+      </button>
+      <button class="icon" id="openSettings" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="bottom">
+    <button id="fish" disabled>
+      <svg id="ring" viewBox="0 0 168 168"><circle class="bgc" cx="84" cy="84" r="80"/><circle class="fg" id="ringFg" cx="84" cy="84" r="80"/></svg>
+      <span id="fishLabel">PEIXE!</span>
+    </button>
+    <div id="hint"></div>
+  </div>
+
+  <section id="start">
+    <svg class="scene" viewBox="0 0 420 170" aria-hidden="true">
+      <rect width="420" height="170" fill="#0e2a20" rx="16"/>
+      <path d="M0 70 Q60 60 120 70 T240 70 T360 70 T420 70 V170 H0Z" fill="#123b2d"/>
+      <path d="M0 74 Q60 64 120 74 T240 74 T360 74 T420 74" fill="none" stroke="#2c6b52" stroke-width="2"/>
+      <path d="M40 10 Q200 0 300 90" fill="none" stroke="#e9e4cf" stroke-width="1.5"/>
+      <g transform="translate(296 86)"><rect x="-8" y="0" width="22" height="9" rx="4" fill="#ffd23f"/><path d="M14 4 l8 -4 v8z" fill="#ff3b30"/></g>
+      <g transform="translate(205 118)"><path d="M0 0 Q30 -22 70 0 Q30 22 0 0Z" fill="#c9d6c1"/><path d="M68 0 l16 -12 v24z" fill="#c9d6c1"/><circle cx="14" cy="-3" r="3" fill="#0e2a20"/></g>
+      <g font-family="system-ui,sans-serif" font-weight="800" font-size="13">
+        <rect x="20" y="132" width="150" height="26" rx="13" fill="#ffd23f"/><text x="95" y="150" text-anchor="middle" fill="#141414">30 s antes ✓</text>
+        <rect x="250" y="132" width="150" height="26" rx="13" fill="#ff3b30"/><text x="325" y="150" text-anchor="middle" fill="#fff">+ 30 s depois</text>
+      </g>
+    </svg>
+    <h1>Fisgada</h1>
+    <p>Grava sem parar e guarda só os últimos segundos. Quando o peixe atacar, aperte <b style="color:var(--ink)">PEIXE!</b>: o vídeo já começa antes do ataque.</p>
+    <ol>
+      <li>Prenda o celular num suporte apontado para a isca ou para a ponta da vara.</li>
+      <li>Ligue a câmera e espere o anel ficar completo.</li>
+      <li>Aperte <b>PEIXE!</b> no ataque. Se o seu controle Bluetooth tiver botão de câmera, ele também pode servir.</li>
+    </ol>
+    <div id="err"></div>
+    <button class="big" id="go">Ligar câmera</button>
+  </section>
+</main>
+
+<section class="panel" id="settings" hidden>
+  <header><h2>Ajustes</h2><button class="ghost" id="closeSettings">Pronto</button></header>
+  <div class="body">
+    <div class="field">
+      <label for="pre">Guardar antes do ataque</label>
+      <select id="pre"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="120">2 minutos</option></select>
+      <small>O vídeo salvo terá pelo menos esse tempo antes de você apertar.</small>
+    </div>
+    <div class="field">
+      <label for="post">Continuar gravando depois</label>
+      <select id="post"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="180">3 minutos</option><option value="0">Até eu apertar de novo</option></select>
+      <small>Você sempre pode apertar de novo para encerrar antes.</small>
+    </div>
+    <div class="field">
+      <label for="res">Qualidade</label>
+      <select id="res"><option value="720">HD 720p (gasta menos bateria)</option><option value="1080">Full HD 1080p</option></select>
+    </div>
+    <div class="field">
+      <label for="facing">Câmera</label>
+      <select id="facing"><option value="environment">Traseira</option><option value="user">Frontal (selfie)</option></select>
+    </div>
+    <label class="check"><input type="checkbox" id="audio"> Gravar som (carretilha, conversa)</label>
+    <p id="space" class="field"><small></small></p>
+    <div class="tips">
+      <b>Dicas para a beira d'água</b>
+      <ul>
+        <li>Deixe o app aberto na tela. Se a tela apagar ou você trocar de app, a gravação para.</li>
+        <li>Leve um carregador portátil. Gravar sem parar gasta bateria e esquenta o celular. No sol forte, deixe o celular na sombra.</li>
+        <li>Depois de pescar, toque em <b>Compartilhar</b> e salve os vídeos na galeria ou mande pelo WhatsApp. Os vídeos ficam guardados só neste app até você salvar.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="gallery" hidden>
+  <header><h2>Meus vídeos</h2><button class="ghost" id="closeGallery">Voltar</button></header>
+  <div class="body"><div id="clips"></div></div>
+</section>
+
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const cam = $('cam'), preview = $('preview');
+
+/* ---------- Ajustes ---------- */
+const DEF = {pre: 30, post: 30, res: 720, facing: 'environment', audio: true};
+let cfg = {...DEF};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('fisgada') || '{}')); } catch {}
+const saveCfg = () => { try { localStorage.setItem('fisgada', JSON.stringify(cfg)); } catch {} };
+
+/* ---------- Estado ---------- */
+let stream = null, mime = '', dual = true;
+let recs = [];          // gravadores do buffer (no máximo 2, defasados)
+let capture = null;     // {rec, t0, pre}
+let state = 'off';      // off | armed | capturing | saving
+let wakeLock = null, tickTimer = null;
+
+const fmt = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+let toastT;
+function toast(msg, ms = 2600) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
+}
+
+function pickMime() {
+  if (!window.MediaRecorder) return null;
+  const list = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4',
+    'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  return list.find(t => MediaRecorder.isTypeSupported(t)) || '';
+}
+
+/* ---------- Gravadores ----------
+   Dois gravadores correm defasados em "pre" segundos e cada um reinicia ao
+   chegar a 2×pre. Assim, a qualquer momento um deles tem entre pre e 2×pre
+   segundos gravados: é esse que vira o vídeo quando o peixe ataca. */
+function newRec() {
+  const r = {chunks: [], start: performance.now(), mr: null, onstop: null};
+  const opts = {videoBitsPerSecond: cfg.res >= 1080 ? 8e6 : 4e6};
+  if (mime) opts.mimeType = mime;
+  const mr = new MediaRecorder(stream, opts);
+  mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
+  mr.onstop = () => r.onstop && r.onstop();
+  mr.onerror = () => {
+    if (recs.length > 1 && recs.includes(r)) { dual = false; kill(r); recs = recs.filter(x => x !== r); }
+  };
+  mr.start(1000);
+  r.mr = mr;
+  return r;
+}
+function kill(r) {
+  if (!r) return;
+  r.onstop = () => { r.chunks = []; };
+  try { if (r.mr.state !== 'inactive') r.mr.stop(); } catch {}
+  r.chunks = [];
+}
+function killAll() { recs.forEach(kill); recs = []; }
+
+function tick() {
+  const now = performance.now(), B = cfg.pre * 1000;
+  if (state === 'armed' && stream) {
+    try {
+      if (!recs.length) recs.push(newRec());
+      if (dual && recs.length === 1 && now - recs[0].start >= B) {
+        try { recs.push(newRec()); } catch { dual = false; }
+      }
+      recs.forEach((r, i) => {
+        if (now - r.start >= 2 * B) { kill(r); recs[i] = newRec(); }
+      });
+    } catch (e) { fail('Não deu para gravar neste navegador. ' + (e.message || '')); return; }
+  }
+  if (state === 'capturing' && cfg.post > 0 && now - capture.t0 >= cfg.post * 1000) finish();
+  render();
+}
+
+function oldest() { return recs.reduce((a, b) => (!a || b.start < a.start ? b : a), null); }
+
+/* ---------- PEIXE! ---------- */
+function fish() {
+  if (state === 'armed') {
+    const keep = oldest();
+    if (!keep) return;
+    recs.filter(r => r !== keep).forEach(kill);
+    recs = [];
+    const now = performance.now();
+    capture = {rec: keep, t0: now, pre: (now - keep.start) / 1000};
+    state = 'capturing';
+    navigator.vibrate?.(120);
+    render();
+  } else if (state === 'capturing') {
+    finish();
+  }
+}
+
+function finish() {
+  if (state !== 'capturing') return;
+  state = 'saving';
+  const c = capture;
+  const dur = c.pre + (performance.now() - c.t0) / 1000;
+  c.rec.onstop = async () => {
+    const type = (c.rec.mr.mimeType || mime || 'video/webm').split(';')[0];
+    const blob = new Blob(c.rec.chunks, {type});
+    c.rec.chunks = [];
+    capture = null;
+    try {
+      await addClip({date: Date.now(), dur, pre: c.pre, type, blob});
+      toast('Vídeo salvo! (' + fmt(dur) + ')');
+    } catch {
+      toast('Não consegui guardar o vídeo: falta espaço no celular?', 4000);
+    }
+    navigator.vibrate?.([60, 80, 60]);
+    if (state === 'saving') state = stream ? 'armed' : 'off';
+    refreshCount();
+    render();
+  };
+  try { c.rec.mr.requestData(); } catch {}
+  c.rec.mr.stop();
+  render();
+}
+
+/* ---------- Câmera ---------- */
+async function startCam() {
+  $('err').textContent = '';
+  if (!navigator.mediaDevices?.getUserMedia) return fail('Este navegador não deixa usar a câmera. Abra o link no Chrome (Android) ou no Safari (iPhone).');
+  mime = pickMime();
+  if (mime === null) return fail('Este navegador não consegue gravar vídeo. Atualize o Chrome ou o Safari.');
+  stopCam();
+  const hd = cfg.res >= 1080;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: {ideal: cfg.facing}, width: {ideal: hd ? 1920 : 1280}, height: {ideal: hd ? 1080 : 720}, frameRate: {ideal: 30}},
+      audio: cfg.audio ? {echoCancellation: false, noiseSuppression: false} : false
+    });
+  } catch (e) {
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    return fail(denied ? 'Você precisa permitir o uso da câmera' + (cfg.audio ? ' e do microfone' : '') + '. Toque no cadeado ao lado do endereço e libere.' : 'Não consegui abrir a câmera: ' + (e.message || e.name));
+  }
+  preview.srcObject = stream;
+  preview.style.transform = cfg.facing === 'user' ? 'scaleX(-1)' : '';
+  dual = true; recs = []; state = 'armed';
+  $('start').hidden = true;
+  $('fish').disabled = false;
+  keepAwake();
+  clearInterval(tickTimer); tickTimer = setInterval(tick, 250);
+  tick();
+  navigator.storage?.persist?.().catch(() => {});
+}
+
+function stopCam() {
+  if (state === 'capturing') finish();
+  killAll();
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null;
+  if (state === 'armed') state = 'off';
+}
+
+function fail(msg) {
+  stopCam(); state = 'off';
+  $('err').textContent = msg;
+  $('start').hidden = false;
+  render();
+}
+
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.onrelease = () => { wakeLock = null; }; } } catch {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (stream) { cam.dataset.resume = '1'; stopCam(); state = state === 'saving' ? 'saving' : 'off'; }
+  } else if (cam.dataset.resume) {
+    delete cam.dataset.resume;
+    toast('Câmera religada. O buffer está enchendo de novo.');
+    startCam();
+  }
+});
+
+/* ---------- Tela ---------- */
+const RING = 2 * Math.PI * 80;
+$('ringFg').style.strokeDasharray = RING;
+function render() {
+  cam.className = state;
+  const now = performance.now();
+  let status = 'Câmera desligada', hint = '', label = 'PEIXE!', frac = 0;
+  if (state === 'armed') {
+    const o = oldest(), have = o ? (now - o.start) / 1000 : 0;
+    frac = Math.min(1, have / cfg.pre);
+    if (frac >= 1) { cam.classList.add('ready'); status = 'Pronto: ' + fmt(Math.min(have, cfg.pre * 2)) + ' guardados'; }
+    else status = 'Enchendo o buffer ' + fmt(have) + ' / ' + fmt(cfg.pre);
+    hint = 'No ataque, aperte PEIXE! Salva o que aconteceu antes e mais ' + (cfg.post ? fmt(cfg.post) + ' depois.' : 'até você apertar de novo.');
+  } else if (state === 'capturing') {
+    const after = (now - capture.t0) / 1000;
+    status = 'GRAVANDO ' + fmt(capture.pre + after);
+    label = 'PARAR';
+    frac = cfg.post ? Math.min(1, after / cfg.post) : 1;
+    hint = fmt(capture.pre) + ' antes do ataque · ' + fmt(after) + (cfg.post ? ' de ' + fmt(cfg.post) : '') + ' depois. Aperte PARAR para encerrar já.';
+  } else if (state === 'saving') {
+    status = 'Salvando…'; label = '…'; frac = 1;
+  }
+  $('status').textContent = status;
+  $('hint').textContent = hint;
+  $('fishLabel').textContent = label;
+  $('ringFg').style.strokeDashoffset = RING * (1 - frac);
+  $('fish').disabled = !(state === 'armed' || state === 'capturing');
+}
+
+/* ---------- Banco de vídeos (IndexedDB) ---------- */
+let dbp = null, memClips = [];
+function db() {
+  if (dbp) return dbp;
+  dbp = new Promise((ok, no) => {
+    if (!window.indexedDB) return no(new Error('sem indexedDB'));
+    const rq = indexedDB.open('fisgada', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('clips', {keyPath: 'id', autoIncrement: true});
+    rq.onsuccess = () => ok(rq.result);
+    rq.onerror = () => no(rq.error);
+  });
+  return dbp;
+}
+function store(mode, fn) {
+  return db().then(d => new Promise((ok, no) => {
+    const tx = d.transaction('clips', mode), rq = fn(tx.objectStore('clips'));
+    tx.oncomplete = () => ok(rq && rq.result);
+    tx.onerror = tx.onabort = () => no(tx.error);
+  }));
+}
+async function addClip(c) {
+  try { await store('readwrite', s => s.add(c)); }
+  catch { c.id = 'm' + Date.now(); memClips.push(c); }
+}
+async function allClips() {
+  let list = [];
+  try { list = await store('readonly', s => s.getAll()); } catch {}
+  return list.concat(memClips).sort((a, b) => b.date - a.date);
+}
+async function delClip(id) {
+  if (String(id).startsWith('m')) memClips = memClips.filter(c => c.id !== id);
+  else await store('readwrite', s => s.delete(id));
+}
+async function refreshCount() {
+  const n = (await allClips()).length;
+  $('count').textContent = n ? String(n) : '';
+}
+
+/* ---------- Galeria ---------- */
+let urls = [];
+const ext = t => (t.includes('mp4') ? 'mp4' : 'webm');
+const fname = c => {
+  const d = new Date(c.date), p = n => String(n).padStart(2, '0');
+  return 'fisgada-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.' + ext(c.type);
+};
+async function openGallery() {
+  $('gallery').hidden = false;
+  const box = $('clips');
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  const list = await allClips();
+  box.textContent = '';
+  if (!list.length) { box.innerHTML = '<p class="empty">Nenhum vídeo ainda. Na próxima fisgada, aperte PEIXE!</p>'; return; }
+  for (const c of list) {
+    const u = URL.createObjectURL(c.blob); urls.push(u);
+    const el = document.createElement('article'); el.className = 'clip';
+    const d = new Date(c.date);
+    el.innerHTML = '<video controls playsinline preload="metadata"></video>' +
+      '<div class="meta"><b></b><span></span></div>' +
+      '<div class="acts"><button class="ghost share">Compartilhar</button><button class="ghost save">Baixar</button><button class="ghost del">Apagar</button></div>';
+    el.querySelector('video').src = u + '#t=0.1';
+    el.querySelector('b').textContent = d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
+    el.querySelector('.meta span').textContent = fmt(c.dur) + ' · ' + (c.blob.size / 1048576).toFixed(c.blob.size < 1e7 ? 1 : 0).replace('.', ',') + ' MB';
+    el.querySelector('.share').onclick = async () => {
+      const file = new File([c.blob], fname(c), {type: c.type});
+      if (navigator.canShare?.({files: [file]})) {
+        try { await navigator.share({files: [file], title: 'Fisgada'}); } catch {}
+      } else { download(u, c); toast('Este celular não compartilha direto. Baixei o arquivo.'); }
+    };
+    el.querySelector('.save').onclick = () => download(u, c);
+    const del = el.querySelector('.del');
+    del.onclick = async () => {
+      if (!del.classList.contains('sure')) {
+        del.classList.add('sure'); del.textContent = 'Apagar mesmo?';
+        setTimeout(() => { del.classList.remove('sure'); del.textContent = 'Apagar'; }, 3000);
+        return;
+      }
+      await delClip(c.id); el.remove(); refreshCount();
+      if (!box.children.length) openGallery();
+    };
+    box.append(el);
+  }
+}
+function download(u, c) {
+  const a = document.createElement('a'); a.href = u; a.download = fname(c);
+  document.body.append(a); a.click(); a.remove();
+}
+
+/* ---------- Ajustes (tela) ---------- */
+const fields = ['pre', 'post', 'res', 'facing'];
+async function openSettings() {
+  fields.forEach(k => { $(k).value = String(cfg[k]); });
+  $('audio').checked = !!cfg.audio;
+  $('settings').hidden = false;
+  const sp = $('space').querySelector('small');
+  try {
+    const e = await navigator.storage.estimate();
+    const free = (e.quota - e.usage) / 1073741824;
+    sp.textContent = 'Espaço livre para vídeos: cerca de ' + free.toFixed(1).replace('.', ',') + ' GB';
+  } catch { sp.textContent = ''; }
+}
+function closeSettings() {
+  const old = {...cfg};
+  fields.forEach(k => { const v = $(k).value; cfg[k] = /^\d+$/.test(v) ? +v : v; });
+  cfg.audio = $('audio').checked;
+  saveCfg();
+  $('settings').hidden = true;
+  const camChanged = old.res !== cfg.res || old.facing !== cfg.facing || old.audio !== cfg.audio;
+  if (stream && camChanged) { startCam(); toast('Câmera reiniciada com os novos ajustes.'); }
+  else if (stream && old.pre !== cfg.pre && state === 'armed') { killAll(); toast('Buffer recomeçou com ' + fmt(cfg.pre) + '.'); }
+  render();
+}
+
+/* ---------- Eventos ---------- */
+$('go').onclick = startCam;
+$('fish').onclick = fish;
+$('openGallery').onclick = openGallery;
+$('closeGallery').onclick = () => {
+  $('gallery').hidden = true;
+  document.querySelectorAll('#clips video').forEach(v => v.pause());
+};
+$('openSettings').onclick = openSettings;
+$('closeSettings').onclick = closeSettings;
+
+// Controles Bluetooth de selfie costumam mandar "volume" ou "Enter".
+const KEYS = ['Enter', ' ', 'AudioVolumeUp', 'AudioVolumeDown', 'VolumeUp', 'VolumeDown', 'Camera', 'MediaPlayPause'];
+document.addEventListener('keydown', e => {
+  if (!$('settings').hidden || !$('gallery').hidden || e.repeat) return;
+  if (!KEYS.includes(e.key)) return;
+  if (state === 'armed' || state === 'capturing') { e.preventDefault(); fish(); }
+});
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+refreshCount();
+render();
+}
+</script>
+</body>
+</html>
